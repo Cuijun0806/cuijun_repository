@@ -1,0 +1,796 @@
+{
+    "name": "app1",
+    "startUpFunctions": [
+        {
+            "name": "StartupFcn",
+            "code": "            app.EditField.Value = \"崔军\"\n            app.EditField2.Value = \"202466400480\"\n            app.EditField3.Value = \"统计学\"\n            app.EditField4.Value = string(now())"
+        }
+    ],
+    "callbackFunctions": [
+        {
+            "name": "Button5PushedFcn",
+            "code": "            # 1. 弹出文件选择框，自动筛选 CSV 文件\n            path = uigetfile(\n                \"*.csv\",  # 只显示 csv 文件\n                \"请选择城市坐标数据文件 data1.csv\"  # 窗口标题\n            )\n\n            # 如果用户取消选择，直接退出函数，避免报错\n            if path == \"\"\n                return\n            end\n\n            # 2. 读取选中的CSV文件\n            # 注意：顶部必须有 using DelimitedFiles\n            data = readdlm(path, ',', String)\n\n            # 3. 跳过表头，提取数据\n            content = data[2:end, :]  # 从第二行开始\n            \n            # 4. 清洗数据：去除空格\n            app.cityNames = [strip(name) for name in content[:, 1]]\n            lat_strs = [strip(lat) for lat in content[:, 2]]\n            lon_strs = [strip(lon) for lon in content[:, 3]]\n            \n            # 5. 转换为坐标矩阵\n            app.cityCoords = hcat(\n                parse.(Float64, lat_strs),\n                parse.(Float64, lon_strs)\n            )"
+        },
+        {
+            "name": "ButtonPushedFcn",
+            "code": "\n\n            # ========== 子函数 ==========\n            # 路径距离计算\n            function calc_dist(tour, D)\n                d = 0.0\n                m = length(tour)\n                for i in 1:m-1\n                    d += D[tour[i], tour[i+1]]\n                end\n                d += D[tour[end], tour[1]]\n                return d\n            end\n\n            # 固定起点为广州\n            function fix_start(tour, st_idx)\n                pos = findfirst(==(st_idx), tour)\n                if pos === nothing\n                    return tour\n                end\n                fixed = circshift(tour, 1 - pos)\n                return fixed\n            end\n\n            # 打印路径\n            function print_route(route, names)\n                for i in 1:length(route)-1\n                    print(names[route[i]], \" → \")\n                end\n                println(names[route[end]])\n            end\n\n            # ==================== 标准 遗传算法GA ====================\n            function tsp_ga_standard(n, D, st_idx, pop_size, max_gen)\n                pc = 0.9\n                pm = 0.2\n                pop = [shuffle(1:n) for _ in 1:pop_size]\n                best_d = Inf\n                best_route = Int[]\n\n                for gen in 1:max_gen\n                    fit = [calc_dist([pop[i]; pop[i][1]], D) for i in 1:pop_size]\n\n                    for i in 1:pop_size\n                        if fit[i] < best_d\n                            best_d = fit[i]\n                            best_route = copy(pop[i])\n                        end\n                    end\n\n                    sorted_idx = sortperm(fit)\n                    elite_num = ceil(Int, pop_size * 0.1)\n                    elite = pop[sorted_idx[1:elite_num]]\n\n                    new_pop = []\n                    for _ in 1:pop_size\n                        a = rand(1:pop_size)\n                        b = rand(1:pop_size)\n                        winner = pop[a]\n                        if fit[b] < fit[a]\n                            winner = pop[b]\n                        end\n                        push!(new_pop, winner)\n                    end\n\n                    for i in 1:2:pop_size-1\n                        if rand() < pc\n                            c1, c2 = crossover_ox(new_pop[i], new_pop[i+1])\n                            new_pop[i] = c1\n                            new_pop[i+1] = c2\n                        end\n                    end\n\n                    for i in 1:pop_size\n                        if rand() < pm\n                            new_pop[i] = mutate_inverse(new_pop[i])\n                        end\n                    end\n\n                    new_fit = [calc_dist([new_pop[i]; new_pop[i][1]], D) for i in 1:pop_size]\n                    worst_idx = sortperm(new_fit, rev=true)[1:elite_num]\n                    for (j, idx) in enumerate(worst_idx)\n                        new_pop[idx] = elite[j]\n                    end\n\n                    pop = new_pop\n                end\n\n                best_route = fix_start(best_route, st_idx)\n                return best_route, best_d\n            end\n\n            # ==================== 标准 粒子群算法PSO ====================\n            function tsp_pso_standard(n, D, st_idx, swarm_size, max_gen)\n                pos = [shuffle(1:n) for _ in 1:swarm_size]\n                pbest = copy(pos)\n                pbest_val = [calc_dist([pos[i]; pos[i][1]], D) for i in 1:swarm_size]\n\n                gbest_idx = argmin(pbest_val)\n                gbest = copy(pos[gbest_idx])\n                best_d = pbest_val[gbest_idx]\n                best_route = gbest\n\n                for gen in 1:max_gen\n                    for i in 1:swarm_size\n                        pos[i] = swap_towards(pos[i], pbest[i], 0.75)\n                        pos[i] = swap_towards(pos[i], gbest, 0.25)\n                        pos[i] = mutate_inverse(pos[i])\n\n                        curr_val = calc_dist([pos[i]; pos[i][1]], D)\n                        if curr_val < pbest_val[i]\n                            pbest_val[i] = curr_val\n                            pbest[i] = copy(pos[i])\n                        end\n                    end\n\n                    curr_best_idx = argmin(pbest_val)\n                    if pbest_val[curr_best_idx] < best_d\n                        best_d = pbest_val[curr_best_idx]\n                        gbest = copy(pbest[curr_best_idx])\n                        best_route = gbest\n                    end\n                end\n\n                best_route = fix_start(best_route, st_idx)\n                return best_route, best_d\n            end\n\n            # ==================== 标准 模拟退火算法SA ====================\n            function tsp_sa_standard(n, D, st_idx, max_iter)\n                curr = shuffle(1:n)\n                curr_d = calc_dist([curr; curr[1]], D)\n                best_route = copy(curr)\n                best_d = curr_d\n\n                T = 100.0\n                alpha = 0.9995\n\n                for iter in 1:max_iter\n                    r = rand()\n                    if r < 0.3\n                        new_sol = swap_mutate(curr)\n                    elseif r < 0.6\n                        new_sol = mutate_inverse(curr)\n                    else\n                        new_sol = insert_mutate(curr)\n                    end\n\n                    new_d = calc_dist([new_sol; new_sol[1]], D)\n                    delta = new_d - curr_d\n\n                    if delta < 0 || rand() < exp(-delta / T)\n                        curr = new_sol\n                        curr_d = new_d\n                        if new_d < best_d\n                            best_d = new_d\n                            best_route = new_sol\n                        end\n                    end\n\n                    T *= alpha\n                end\n\n                best_route = fix_start(best_route, st_idx)\n                return best_route, best_d\n            end\n\n            # ==================== 算子 ====================\n            function crossover_ox(p1, p2)\n                n = length(p1)\n                a = rand(1:n-2)\n                b = a + rand(1:n-a-1)\n\n                c1 = zeros(Int, n)\n                c2 = zeros(Int, n)\n\n                c1[a:b] = p1[a:b]\n                c2[a:b] = p2[a:b]\n\n                ptr = 1\n                for i in 1:n\n                    if !in(p2[i], c1)\n                        while ptr >= a && ptr <= b\n                            ptr += 1\n                        end\n                        if ptr <= n\n                            c1[ptr] = p2[i]\n                            ptr += 1\n                        end\n                    end\n                end\n\n                ptr = 1\n                for i in 1:n\n                    if !in(p1[i], c2)\n                        while ptr >= a && ptr <= b\n                            ptr += 1\n                        end\n                        if ptr <= n\n                            c2[ptr] = p1[i]\n                            ptr += 1\n                        end\n                    end\n                end\n\n                return c1, c2\n            end\n\n            function swap_mutate(ind)\n                a = rand(1:length(ind))\n                b = rand(1:length(ind))\n                new_ind = copy(ind)\n                new_ind[a], new_ind[b] = new_ind[b], new_ind[a]\n                return new_ind\n            end\n\n            function mutate_inverse(ind)\n                a = rand(1:length(ind)-1)\n                b = a + rand(1:length(ind)-a)\n                new_ind = copy(ind)\n                new_ind[a:b] = new_ind[b:-1:a]\n                return new_ind\n            end\n\n            function insert_mutate(ind)\n                a = rand(1:length(ind))\n                b = rand(1:length(ind))\n                val = ind[a]\n                new_ind = deleteat!(copy(ind), a)\n                insert!(new_ind, b, val)\n                return new_ind\n            end\n\n            function swap_towards(pos, target, rate)\n                new_pos = copy(pos)\n                for i in 1:length(pos)\n                    if rand() < rate\n                        idx = findfirst(==(target[i]), new_pos)\n                        if idx !== nothing && idx != i\n                            new_pos[i], new_pos[idx] = new_pos[idx], new_pos[i]\n                        end\n                    end\n                end\n                return new_pos\n            end\n\n            # ========== 1. 读取城市个数 ==========\n            n = size(app.cityCoords, 1)\n            gz_idx = findfirst(==(\"广州\"), app.cityNames)\n            if gz_idx === nothing\n                app.TextArea.Value = \"❌ 错误：城市列表中未找到'广州'\"\n                return\n            end\n\n            # ========== 2. 距离函数（经纬度 → 公里） ==========\n            function haversine(lat1, lon1, lat2, lon2)\n                R = 6371.0\n                dlat = deg2rad(lat2 - lat1)\n                dlon = deg2rad(lon2 - lon1)\n                a = sin(dlat/2)^2 + cos(deg2rad(lat1))*cos(deg2rad(lat2))*sin(dlon/2)^2\n                c = 2 * atan(sqrt(a), sqrt(1-a))\n                return R * c\n            end\n\n            # 距离矩阵\n            D = zeros(n, n)\n            for i in 1:n\n                for j in 1:n\n                    D[i,j] = haversine(\n                        app.cityCoords[i,1], app.cityCoords[i,2],\n                        app.cityCoords[j,1], app.cityCoords[j,2]\n                    )\n                end\n            end\n\n            Random.seed!(1234)\n\n            # 更新 App 显示\n            if app.DropDown.Value==\"遗传算法\"\n                routeGA, distGA = tsp_ga_standard(n, D, gz_idx, 100, 800)\n                app.EditField5.Value = string(round(distGA, digits=2))\n                path_cities = app.cityNames[routeGA]\n                path_str = join(path_cities, \" → \") * \" → \" * app.cityNames[routeGA[1]]\n                app.TextArea.Value =  path_str\n                coords = app.cityCoords\n                route_coords = coords[routeGA, :]\n                route_coords = [route_coords; coords[routeGA[1], :]']\n                lat = route_coords[:, 1]\n                lon = route_coords[:, 2]\n                TyAppDesigner.plot(app.UIAxes, lon, lat, \"b-o\")\n                title(app.UIAxes, \"TSP 最优路径图\")\n                xlabel(app.UIAxes, \"经度\")\n                ylabel(app.UIAxes, \"纬度\")\n                grid(app.UIAxes, \"on\")\n\n            elseif app.DropDown.Value==\"粒子群算法\"\n                routePSO, distPSO = tsp_pso_standard(n, D, gz_idx, 100, 1500)\n                app.EditField5.Value = string(round(distPSO, digits=2))\n                path_cities = app.cityNames[routePSO]\n                path_str = join(path_cities, \" → \") * \" → \" * app.cityNames[routePSO[1]]\n                app.TextArea.Value =  path_str\n                coords = app.cityCoords\n                route_coords = coords[routePSO, :]\n                route_coords = [route_coords; coords[routePSO[1], :]']\n                lat = route_coords[:, 1]\n                lon = route_coords[:, 2]\n                TyAppDesigner.plot(app.UIAxes, lon, lat, \"b-o\")\n                title(app.UIAxes, \"TSP 最优路径图\")\n                xlabel(app.UIAxes, \"经度\")\n                ylabel(app.UIAxes, \"纬度\")\n                grid(app.UIAxes, \"on\")\n\n            elseif app.DropDown.Value==\"模拟退火算法\"\n                routeSA, distSA = tsp_sa_standard(n, D, gz_idx, 80000)\n                app.EditField5.Value = string(round(distSA, digits=2))\n                path_cities = app.cityNames[routeSA]\n                path_str = join(path_cities, \" → \") * \" → \" * app.cityNames[routeSA[1]]\n                app.TextArea.Value =  path_str\n                coords = app.cityCoords\n                route_coords = coords[routeSA, :]\n                route_coords = [route_coords; coords[routeSA[1], :]']\n                lat = route_coords[:, 1]\n                lon = route_coords[:, 2]\n                TyAppDesigner.plot(app.UIAxes, lon, lat, \"b-o\")\n                title(app.UIAxes, \"TSP 最优路径图\")\n                xlabel(app.UIAxes, \"经度\")\n                ylabel(app.UIAxes, \"纬度\")\n                grid(app.UIAxes, \"on\")\n            end\n"
+        },
+        {
+            "name": "Button3PushedFcn",
+            "code": "\n            # 清空导入的数据\n            app.cityCoords = zeros(50, 2)\n            app.cityNames = String[]\n            \n            # 清空最优距离\n            app.EditField5.Value = \"\"\n            \n            # 清空最优路径\n            app.TextArea.Value = \"\"\n            \n            # 清空绘图\n            # 同元专用：强制清空画布，永不报错！\n            TyAppDesigner.plot(app.UIAxes, [0], [0])  # 画一个空点覆盖\n            \n            \n            println(\"✅ 已重置所有数据\")\n      "
+        },
+        {
+            "name": "Button2PushedFcn",
+            "code": "            # 检查是否有结果\n            if isempty(app.cityNames) || isempty(app.TextArea.Value)\n                app.TextArea.Value = \"❌ 没有可导出的数据，请先运行算法\"\n                return\n            end\n\n            # 获取算法名\n            algo_name = app.DropDown.Value\n\n            # 获取距离和路径\n            dist_str = app.EditField5.Value\n            path_str = app.TextArea.Value\n\n            if isempty(dist_str) || isempty(path_str)\n                app.TextArea.Value = \"❌ 数据不完整，无法导出\"\n                return\n            end\n\n            # ===== 【自选文件夹】弹出选择导出目录 =====\n            export_dir = uigetdir(\"选择导出结果的文件夹\")\n            \n            # 如果用户取消选择，直接退出\n            if export_dir == \"\"\n                app.TextArea.Value = \"❌ 已取消导出\"\n                return\n            end\n\n            # 导出文件名（固定/可修改）\n            export_filename = \"TSP_结果汇总.csv\"\n            export_path = joinpath(export_dir, export_filename)\n\n            # ===== 构造一行数据 =====\n            # 把路径中的箭头换成分号（避免 CSV 逗号冲突）\n            clean_path = replace(path_str, \" → \" => \";\")\n\n            # CSV 一行\n            line = \"$algo_name,$dist_str,\\\"$clean_path\\\"\\n\"\n\n            # ===== 判断文件是否存在 =====\n            file_exists = isfile(export_path)\n\n            open(export_path, \"a\") do f\n                # 如果文件不存在，先写表头\n                if !file_exists\n                    header = \"算法名称,最优距离(km),最优路径\\n\"\n                    write(f, header)\n                end\n                write(f, line)\n            end\n\n            app.TextArea.Value = \"✅ 已追加导出到 CSV 文件！\\n\\n📄 文件路径：\\n$export_path\"\n            println(\"✅ 已追加导出到 CSV：$export_path\")"
+        }
+    ],
+    "customPrivateFunctions": [],
+    "customPublicFunctions": "",
+    "customPrivateProperties": [],
+    "customPublicProperties": "        cityCoords::Matrix{Float64} = zeros(50, 2)\n        cityNames::Vector{String} = String[]",
+    "userLoadedModule": "    using Dates\n    using CSV\n    using DelimitedFiles\n    using Random\n    using StatsBase\n    using TyOptimization\n    using TyGlobalOptimization\n    using TyPlot",
+    "figure": {
+        "id": "mOGr7oCQvMwnmamm_qBwe",
+        "state": {
+            "position": [
+                100,
+                100,
+                808,
+                764
+            ],
+            "color": [
+                0.8,
+                0.8,
+                0.8
+            ]
+        },
+        "callbackFcns": {},
+        "type": "figure",
+        "position": [
+            100,
+            100,
+            808,
+            764
+        ],
+        "name": "Syslab App",
+        "color": [
+            0.8,
+            0.8,
+            0.8
+        ],
+        "tag": "",
+        "children": [
+            {
+                "id": "0h2xIk685rzmRTg5x7yOS",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "text": "基于启发式算法的TSP问题最优路径及可视化设计",
+                    "position": [
+                        2,
+                        1,
+                        807,
+                        107
+                    ],
+                    "fontSize": 24,
+                    "fontColor": [
+                        0.15,
+                        0.15,
+                        0.15
+                    ]
+                },
+                "callbackFcns": {},
+                "type": "label",
+                "text": "基于启发式算法的TSP问题最优路径及可视化设计",
+                "interpreter": "none",
+                "horizontalAlignment": "center",
+                "verticalAlignment": "center",
+                "wordWrap": false,
+                "fontName": "Helvetica",
+                "fontSize": 24,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0.15,
+                    0.15,
+                    0.15
+                ],
+                "backgroundColor": [],
+                "visible": true,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    2,
+                    1,
+                    807,
+                    107
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "tag": "",
+                "variableName": "Label"
+            },
+            {
+                "id": "0GHALA1MO686UDMD5IPpr",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "算法选择",
+                    "position": [
+                        21,
+                        190,
+                        228,
+                        66
+                    ],
+                    "fontSize": 18,
+                    "items": [
+                        "遗传算法",
+                        "粒子群算法",
+                        "模拟退火算法"
+                    ],
+                    "value": "遗传算法",
+                    "itemsData": [
+                        "遗传算法",
+                        "粒子群算法",
+                        "模拟退火算法"
+                    ]
+                },
+                "callbackFcns": {},
+                "type": "dropdown",
+                "label": "算法选择",
+                "value": "遗传算法",
+                "items": [
+                    "遗传算法",
+                    "粒子群算法",
+                    "模拟退火算法"
+                ],
+                "itemsData": [
+                    "遗传算法",
+                    "粒子群算法",
+                    "模拟退火算法"
+                ],
+                "placeholder": "",
+                "fontName": "Helvetica",
+                "fontSize": 18,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "enable": true,
+                "editable": false,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    21,
+                    190,
+                    228,
+                    66
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "tag": "",
+                "variableName": "DropDown"
+            },
+            {
+                "id": "Up-HKqxBFLqAAKjHbFGQp",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "姓名",
+                    "position": [
+                        21,
+                        114,
+                        110,
+                        69
+                    ],
+                    "editable": false,
+                    "fontSize": 14,
+                    "value": ""
+                },
+                "callbackFcns": {},
+                "type": "editfield",
+                "label": "姓名",
+                "value": "",
+                "characterLimits": [
+                    0,
+                    "Inf"
+                ],
+                "inputType": "text",
+                "placeholder": "",
+                "horizontalAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 14,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "editable": false,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    21,
+                    114,
+                    110,
+                    69
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "valueChangingFcn": "",
+                "tag": "",
+                "variableName": "EditField"
+            },
+            {
+                "id": "kEivqLa7Hlq_ISMSjHina",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "学号",
+                    "position": [
+                        145,
+                        113,
+                        164,
+                        70
+                    ],
+                    "editable": false,
+                    "fontSize": 14,
+                    "value": ""
+                },
+                "callbackFcns": {},
+                "type": "editfield",
+                "label": "学号",
+                "value": "",
+                "characterLimits": [
+                    0,
+                    "Inf"
+                ],
+                "inputType": "text",
+                "placeholder": "",
+                "horizontalAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 14,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "editable": false,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    145,
+                    113,
+                    164,
+                    70
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "valueChangingFcn": "",
+                "tag": "",
+                "variableName": "EditField2"
+            },
+            {
+                "id": "E8wogypD3ARmz3_fXD5Pe",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "班级",
+                    "position": [
+                        320,
+                        112,
+                        119,
+                        71
+                    ],
+                    "editable": false,
+                    "fontSize": 14,
+                    "value": ""
+                },
+                "callbackFcns": {},
+                "type": "editfield",
+                "label": "班级",
+                "value": "",
+                "characterLimits": [
+                    0,
+                    "Inf"
+                ],
+                "inputType": "text",
+                "placeholder": "",
+                "horizontalAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 14,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "editable": false,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    320,
+                    112,
+                    119,
+                    71
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "valueChangingFcn": "",
+                "tag": "",
+                "variableName": "EditField3"
+            },
+            {
+                "id": "EsDCd-lzDZh_LDsckzwrO",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "完成时间",
+                    "position": [
+                        458,
+                        113,
+                        338,
+                        70
+                    ],
+                    "editable": false,
+                    "fontSize": 14
+                },
+                "callbackFcns": {},
+                "type": "editfield",
+                "label": "完成时间",
+                "value": "",
+                "characterLimits": [
+                    0,
+                    "Inf"
+                ],
+                "inputType": "text",
+                "placeholder": "",
+                "horizontalAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 14,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "editable": false,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    458,
+                    113,
+                    338,
+                    70
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "valueChangingFcn": "",
+                "tag": "",
+                "variableName": "EditField4"
+            },
+            {
+                "id": "K_2IHcLGPo8A5fWQlzfrl",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "text": "开始求解",
+                    "position": [
+                        51,
+                        359,
+                        118,
+                        33
+                    ],
+                    "buttonPushedFcn": "ButtonPushedFcn"
+                },
+                "callbackFcns": {
+                    "buttonPushedFcn": "ButtonPushedFcn"
+                },
+                "type": "button",
+                "text": "开始求解",
+                "wordWrap": false,
+                "horizontalAlignment": "center",
+                "verticalAlignment": "center",
+                "icon": "",
+                "iconAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    0.94,
+                    0.94,
+                    0.94
+                ],
+                "visible": true,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    51,
+                    359,
+                    118,
+                    33
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "buttonPushedFcn": "ButtonPushedFcn",
+                "tag": "",
+                "variableName": "Button"
+            },
+            {
+                "id": "XZnMrLQQzurk60ti8i96f",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "text": "导出结果",
+                    "position": [
+                        49,
+                        512,
+                        122,
+                        32
+                    ],
+                    "buttonPushedFcn": "Button2PushedFcn"
+                },
+                "callbackFcns": {
+                    "buttonPushedFcn": "Button2PushedFcn"
+                },
+                "type": "button",
+                "text": "导出结果",
+                "wordWrap": false,
+                "horizontalAlignment": "center",
+                "verticalAlignment": "center",
+                "icon": "",
+                "iconAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    0.94,
+                    0.94,
+                    0.94
+                ],
+                "visible": true,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    49,
+                    512,
+                    122,
+                    32
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "buttonPushedFcn": "Button2PushedFcn",
+                "tag": "",
+                "variableName": "Button2"
+            },
+            {
+                "id": "m0E-vUT52Ir_nv6fMin_5",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "text": "重置",
+                    "position": [
+                        50,
+                        441,
+                        121,
+                        31
+                    ],
+                    "buttonPushedFcn": "Button3PushedFcn"
+                },
+                "callbackFcns": {
+                    "buttonPushedFcn": "Button3PushedFcn"
+                },
+                "type": "button",
+                "text": "重置",
+                "wordWrap": false,
+                "horizontalAlignment": "center",
+                "verticalAlignment": "center",
+                "icon": "",
+                "iconAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    0.94,
+                    0.94,
+                    0.94
+                ],
+                "visible": true,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    50,
+                    441,
+                    121,
+                    31
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "buttonPushedFcn": "Button3PushedFcn",
+                "tag": "",
+                "variableName": "Button3"
+            },
+            {
+                "id": "g3c7ECGBMq7oMAvMBDmM8",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "最优距离(km)",
+                    "fontSize": 18,
+                    "position": [
+                        21,
+                        629,
+                        213,
+                        36
+                    ],
+                    "editable": false
+                },
+                "callbackFcns": {},
+                "type": "editfield",
+                "label": "最优距离(km)",
+                "value": "",
+                "characterLimits": [
+                    0,
+                    "Inf"
+                ],
+                "inputType": "text",
+                "placeholder": "",
+                "horizontalAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 18,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "editable": false,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    21,
+                    629,
+                    213,
+                    36
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "valueChangingFcn": "",
+                "tag": "",
+                "variableName": "EditField5"
+            },
+            {
+                "id": "65SsWvVXP-MLCQS-qK1Op",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "label": "最优路径",
+                    "position": [
+                        259,
+                        212,
+                        536,
+                        217
+                    ],
+                    "horizontalAlignment": "left",
+                    "fontSize": 18,
+                    "editable": false
+                },
+                "callbackFcns": {},
+                "type": "textarea",
+                "label": "最优路径",
+                "value": "",
+                "placeholder": "",
+                "horizontalAlignment": "left",
+                "wordWrap": true,
+                "fontName": "Helvetica",
+                "fontSize": 18,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    1,
+                    1,
+                    1
+                ],
+                "visible": true,
+                "editable": false,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    259,
+                    212,
+                    536,
+                    217
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "valueChangedFcn": "",
+                "valueChangingFcn": "",
+                "tag": "",
+                "variableName": "TextArea"
+            },
+            {
+                "id": "LFIaCK7Xtptu4PYo_gdUE",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "text": "导入数据",
+                    "position": [
+                        53,
+                        283,
+                        116,
+                        32
+                    ],
+                    "buttonPushedFcn": "Button5PushedFcn"
+                },
+                "callbackFcns": {
+                    "buttonPushedFcn": "Button5PushedFcn"
+                },
+                "type": "button",
+                "text": "导入数据",
+                "wordWrap": false,
+                "horizontalAlignment": "center",
+                "verticalAlignment": "center",
+                "icon": "",
+                "iconAlignment": "left",
+                "fontName": "Helvetica",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "fontAngle": "normal",
+                "fontColor": [
+                    0,
+                    0,
+                    0
+                ],
+                "backgroundColor": [
+                    0.94,
+                    0.94,
+                    0.94
+                ],
+                "visible": true,
+                "enable": true,
+                "tooltip": "",
+                "contextMenu": [],
+                "position": [
+                    53,
+                    283,
+                    116,
+                    32
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "buttonPushedFcn": "Button5PushedFcn",
+                "tag": "",
+                "variableName": "Button5"
+            },
+            {
+                "id": "K3JXE3AVW7Nzuf5kY_iw4",
+                "pid": "mOGr7oCQvMwnmamm_qBwe",
+                "state": {
+                    "position": [
+                        313,
+                        441,
+                        482,
+                        313
+                    ]
+                },
+                "callbackFcns": {},
+                "type": "uiaxes",
+                "title": "Title",
+                "data": [],
+                "xLabel": "",
+                "yLabel": "",
+                "legend": false,
+                "grid": false,
+                "hold": false,
+                "xLim": [
+                    0,
+                    1
+                ],
+                "xLimMode": "auto",
+                "yLim": [
+                    0,
+                    1
+                ],
+                "yLimMode": "auto",
+                "visible": true,
+                "contextMenu": [],
+                "position": [
+                    313,
+                    441,
+                    482,
+                    313
+                ],
+                "interruptible": false,
+                "busyAction": "queue",
+                "buttonDownFcn": "",
+                "tag": "",
+                "downSampling": true,
+                "SamplingSize": 50000,
+                "variableName": "UIAxes"
+            }
+        ],
+        "visible": true,
+        "variableName": "UIFigure"
+    },
+    "info": {
+        "name": "TSP solver app",
+        "version": "1.0",
+        "author": "崔军",
+        "description": "基于启发式算法的TSP问题最优路径和可视化设计",
+        "icon": "",
+        "startupFcn": "StartupFcn"
+    },
+    "code": "module app1\n    # Default loaded module\n    using TyAppDesigner\n    using ObjectOriented\n\n    # User loaded module and file\n    using Dates\n    using CSV\n    using DelimitedFiles\n    using Random\n    using StatsBase\n    using TyOptimization\n    using TyGlobalOptimization\n    using TyPlot\n\n    @oodef mutable struct App\n\n        # Properties that correspond to app components\n        UIFigure::TyAppDesigner.Figure = TyAppDesigner.create_figure()\n        Label::TyAppDesigner.Label = TyAppDesigner.create_label()\n        DropDown::TyAppDesigner.DropDown = TyAppDesigner.create_dropdown()\n        EditField::TyAppDesigner.EditField = TyAppDesigner.create_editfield()\n        EditField2::TyAppDesigner.EditField = TyAppDesigner.create_editfield()\n        EditField3::TyAppDesigner.EditField = TyAppDesigner.create_editfield()\n        EditField4::TyAppDesigner.EditField = TyAppDesigner.create_editfield()\n        Button::TyAppDesigner.Button = TyAppDesigner.create_button()\n        Button2::TyAppDesigner.Button = TyAppDesigner.create_button()\n        Button3::TyAppDesigner.Button = TyAppDesigner.create_button()\n        EditField5::TyAppDesigner.EditField = TyAppDesigner.create_editfield()\n        TextArea::TyAppDesigner.TextArea = TyAppDesigner.create_textarea()\n        Button5::TyAppDesigner.Button = TyAppDesigner.create_button()\n        UIAxes::TyAppDesigner.UIAxes = TyAppDesigner.create_uiaxes()\n\n        # Appinfo\n        Appname::Module = @__MODULE__\n        Appfile::String = @__FILE__\n        Environment::String = \"designer\"\n\n        # Code that executes after component creation\n\n        function StartupFcn(app)\n            app.EditField.Value = \"崔军\"\n            app.EditField2.Value = \"202466400480\"\n            app.EditField3.Value = \"统计学\"\n            app.EditField4.Value = string(now())\n        end\n\n        # User custom functions\n        \n\n        # User custom properties\n        cityCoords::Matrix{Float64} = zeros(50, 2)\n        cityNames::Vector{String} = String[]\n\n        # Callbacks that handle component events\n\n        # Button5PushedFcn function:Button5\n        function Button5PushedFcn(app,event)\n            # 1. 弹出文件选择框，自动筛选 CSV 文件\n            path = uigetfile(\n                \"*.csv\",  # 只显示 csv 文件\n                \"请选择城市坐标数据文件 data1.csv\"  # 窗口标题\n            )\n\n            # 如果用户取消选择，直接退出函数，避免报错\n            if path == \"\"\n                return\n            end\n\n            # 2. 读取选中的CSV文件\n            # 注意：顶部必须有 using DelimitedFiles\n            data = readdlm(path, ',', String)\n\n            # 3. 跳过表头，提取数据\n            content = data[2:end, :]  # 从第二行开始\n            \n            # 4. 清洗数据：去除空格\n            app.cityNames = [strip(name) for name in content[:, 1]]\n            lat_strs = [strip(lat) for lat in content[:, 2]]\n            lon_strs = [strip(lon) for lon in content[:, 3]]\n            \n            # 5. 转换为坐标矩阵\n            app.cityCoords = hcat(\n                parse.(Float64, lat_strs),\n                parse.(Float64, lon_strs)\n            )\n        end\n\n        # ButtonPushedFcn function:Button\n        function ButtonPushedFcn(app,event)\n\n\n            # ========== 子函数 ==========\n            # 路径距离计算\n            function calc_dist(tour, D)\n                d = 0.0\n                m = length(tour)\n                for i in 1:m-1\n                    d += D[tour[i], tour[i+1]]\n                end\n                d += D[tour[end], tour[1]]\n                return d\n            end\n\n            # 固定起点为广州\n            function fix_start(tour, st_idx)\n                pos = findfirst(==(st_idx), tour)\n                if pos === nothing\n                    return tour\n                end\n                fixed = circshift(tour, 1 - pos)\n                return fixed\n            end\n\n            # 打印路径\n            function print_route(route, names)\n                for i in 1:length(route)-1\n                    print(names[route[i]], \" → \")\n                end\n                println(names[route[end]])\n            end\n\n            # ==================== 标准 遗传算法GA ====================\n            function tsp_ga_standard(n, D, st_idx, pop_size, max_gen)\n                pc = 0.9\n                pm = 0.2\n                pop = [shuffle(1:n) for _ in 1:pop_size]\n                best_d = Inf\n                best_route = Int[]\n\n                for gen in 1:max_gen\n                    fit = [calc_dist([pop[i]; pop[i][1]], D) for i in 1:pop_size]\n\n                    for i in 1:pop_size\n                        if fit[i] < best_d\n                            best_d = fit[i]\n                            best_route = copy(pop[i])\n                        end\n                    end\n\n                    sorted_idx = sortperm(fit)\n                    elite_num = ceil(Int, pop_size * 0.1)\n                    elite = pop[sorted_idx[1:elite_num]]\n\n                    new_pop = []\n                    for _ in 1:pop_size\n                        a = rand(1:pop_size)\n                        b = rand(1:pop_size)\n                        winner = pop[a]\n                        if fit[b] < fit[a]\n                            winner = pop[b]\n                        end\n                        push!(new_pop, winner)\n                    end\n\n                    for i in 1:2:pop_size-1\n                        if rand() < pc\n                            c1, c2 = crossover_ox(new_pop[i], new_pop[i+1])\n                            new_pop[i] = c1\n                            new_pop[i+1] = c2\n                        end\n                    end\n\n                    for i in 1:pop_size\n                        if rand() < pm\n                            new_pop[i] = mutate_inverse(new_pop[i])\n                        end\n                    end\n\n                    new_fit = [calc_dist([new_pop[i]; new_pop[i][1]], D) for i in 1:pop_size]\n                    worst_idx = sortperm(new_fit, rev=true)[1:elite_num]\n                    for (j, idx) in enumerate(worst_idx)\n                        new_pop[idx] = elite[j]\n                    end\n\n                    pop = new_pop\n                end\n\n                best_route = fix_start(best_route, st_idx)\n                return best_route, best_d\n            end\n\n            # ==================== 标准 粒子群算法PSO ====================\n            function tsp_pso_standard(n, D, st_idx, swarm_size, max_gen)\n                pos = [shuffle(1:n) for _ in 1:swarm_size]\n                pbest = copy(pos)\n                pbest_val = [calc_dist([pos[i]; pos[i][1]], D) for i in 1:swarm_size]\n\n                gbest_idx = argmin(pbest_val)\n                gbest = copy(pos[gbest_idx])\n                best_d = pbest_val[gbest_idx]\n                best_route = gbest\n\n                for gen in 1:max_gen\n                    for i in 1:swarm_size\n                        pos[i] = swap_towards(pos[i], pbest[i], 0.75)\n                        pos[i] = swap_towards(pos[i], gbest, 0.25)\n                        pos[i] = mutate_inverse(pos[i])\n\n                        curr_val = calc_dist([pos[i]; pos[i][1]], D)\n                        if curr_val < pbest_val[i]\n                            pbest_val[i] = curr_val\n                            pbest[i] = copy(pos[i])\n                        end\n                    end\n\n                    curr_best_idx = argmin(pbest_val)\n                    if pbest_val[curr_best_idx] < best_d\n                        best_d = pbest_val[curr_best_idx]\n                        gbest = copy(pbest[curr_best_idx])\n                        best_route = gbest\n                    end\n                end\n\n                best_route = fix_start(best_route, st_idx)\n                return best_route, best_d\n            end\n\n            # ==================== 标准 模拟退火算法SA ====================\n            function tsp_sa_standard(n, D, st_idx, max_iter)\n                curr = shuffle(1:n)\n                curr_d = calc_dist([curr; curr[1]], D)\n                best_route = copy(curr)\n                best_d = curr_d\n\n                T = 100.0\n                alpha = 0.9995\n\n                for iter in 1:max_iter\n                    r = rand()\n                    if r < 0.3\n                        new_sol = swap_mutate(curr)\n                    elseif r < 0.6\n                        new_sol = mutate_inverse(curr)\n                    else\n                        new_sol = insert_mutate(curr)\n                    end\n\n                    new_d = calc_dist([new_sol; new_sol[1]], D)\n                    delta = new_d - curr_d\n\n                    if delta < 0 || rand() < exp(-delta / T)\n                        curr = new_sol\n                        curr_d = new_d\n                        if new_d < best_d\n                            best_d = new_d\n                            best_route = new_sol\n                        end\n                    end\n\n                    T *= alpha\n                end\n\n                best_route = fix_start(best_route, st_idx)\n                return best_route, best_d\n            end\n\n            # ==================== 算子 ====================\n            function crossover_ox(p1, p2)\n                n = length(p1)\n                a = rand(1:n-2)\n                b = a + rand(1:n-a-1)\n\n                c1 = zeros(Int, n)\n                c2 = zeros(Int, n)\n\n                c1[a:b] = p1[a:b]\n                c2[a:b] = p2[a:b]\n\n                ptr = 1\n                for i in 1:n\n                    if !in(p2[i], c1)\n                        while ptr >= a && ptr <= b\n                            ptr += 1\n                        end\n                        if ptr <= n\n                            c1[ptr] = p2[i]\n                            ptr += 1\n                        end\n                    end\n                end\n\n                ptr = 1\n                for i in 1:n\n                    if !in(p1[i], c2)\n                        while ptr >= a && ptr <= b\n                            ptr += 1\n                        end\n                        if ptr <= n\n                            c2[ptr] = p1[i]\n                            ptr += 1\n                        end\n                    end\n                end\n\n                return c1, c2\n            end\n\n            function swap_mutate(ind)\n                a = rand(1:length(ind))\n                b = rand(1:length(ind))\n                new_ind = copy(ind)\n                new_ind[a], new_ind[b] = new_ind[b], new_ind[a]\n                return new_ind\n            end\n\n            function mutate_inverse(ind)\n                a = rand(1:length(ind)-1)\n                b = a + rand(1:length(ind)-a)\n                new_ind = copy(ind)\n                new_ind[a:b] = new_ind[b:-1:a]\n                return new_ind\n            end\n\n            function insert_mutate(ind)\n                a = rand(1:length(ind))\n                b = rand(1:length(ind))\n                val = ind[a]\n                new_ind = deleteat!(copy(ind), a)\n                insert!(new_ind, b, val)\n                return new_ind\n            end\n\n            function swap_towards(pos, target, rate)\n                new_pos = copy(pos)\n                for i in 1:length(pos)\n                    if rand() < rate\n                        idx = findfirst(==(target[i]), new_pos)\n                        if idx !== nothing && idx != i\n                            new_pos[i], new_pos[idx] = new_pos[idx], new_pos[i]\n                        end\n                    end\n                end\n                return new_pos\n            end\n\n            # ========== 1. 读取城市个数 ==========\n            n = size(app.cityCoords, 1)\n            gz_idx = findfirst(==(\"广州\"), app.cityNames)\n            if gz_idx === nothing\n                app.TextArea.Value = \"❌ 错误：城市列表中未找到'广州'\"\n                return\n            end\n\n            # ========== 2. 距离函数（经纬度 → 公里） ==========\n            function haversine(lat1, lon1, lat2, lon2)\n                R = 6371.0\n                dlat = deg2rad(lat2 - lat1)\n                dlon = deg2rad(lon2 - lon1)\n                a = sin(dlat/2)^2 + cos(deg2rad(lat1))*cos(deg2rad(lat2))*sin(dlon/2)^2\n                c = 2 * atan(sqrt(a), sqrt(1-a))\n                return R * c\n            end\n\n            # 距离矩阵\n            D = zeros(n, n)\n            for i in 1:n\n                for j in 1:n\n                    D[i,j] = haversine(\n                        app.cityCoords[i,1], app.cityCoords[i,2],\n                        app.cityCoords[j,1], app.cityCoords[j,2]\n                    )\n                end\n            end\n\n            Random.seed!(1234)\n\n            # 更新 App 显示\n            if app.DropDown.Value==\"遗传算法\"\n                routeGA, distGA = tsp_ga_standard(n, D, gz_idx, 100, 800)\n                app.EditField5.Value = string(round(distGA, digits=2))\n                path_cities = app.cityNames[routeGA]\n                path_str = join(path_cities, \" → \") * \" → \" * app.cityNames[routeGA[1]]\n                app.TextArea.Value =  path_str\n                coords = app.cityCoords\n                route_coords = coords[routeGA, :]\n                route_coords = [route_coords; coords[routeGA[1], :]']\n                lat = route_coords[:, 1]\n                lon = route_coords[:, 2]\n                TyAppDesigner.plot(app.UIAxes, lon, lat, \"b-o\")\n                title(app.UIAxes, \"TSP 最优路径图\")\n                xlabel(app.UIAxes, \"经度\")\n                ylabel(app.UIAxes, \"纬度\")\n                grid(app.UIAxes, \"on\")\n\n            elseif app.DropDown.Value==\"粒子群算法\"\n                routePSO, distPSO = tsp_pso_standard(n, D, gz_idx, 100, 1500)\n                app.EditField5.Value = string(round(distPSO, digits=2))\n                path_cities = app.cityNames[routePSO]\n                path_str = join(path_cities, \" → \") * \" → \" * app.cityNames[routePSO[1]]\n                app.TextArea.Value =  path_str\n                coords = app.cityCoords\n                route_coords = coords[routePSO, :]\n                route_coords = [route_coords; coords[routePSO[1], :]']\n                lat = route_coords[:, 1]\n                lon = route_coords[:, 2]\n                TyAppDesigner.plot(app.UIAxes, lon, lat, \"b-o\")\n                title(app.UIAxes, \"TSP 最优路径图\")\n                xlabel(app.UIAxes, \"经度\")\n                ylabel(app.UIAxes, \"纬度\")\n                grid(app.UIAxes, \"on\")\n\n            elseif app.DropDown.Value==\"模拟退火算法\"\n                routeSA, distSA = tsp_sa_standard(n, D, gz_idx, 80000)\n                app.EditField5.Value = string(round(distSA, digits=2))\n                path_cities = app.cityNames[routeSA]\n                path_str = join(path_cities, \" → \") * \" → \" * app.cityNames[routeSA[1]]\n                app.TextArea.Value =  path_str\n                coords = app.cityCoords\n                route_coords = coords[routeSA, :]\n                route_coords = [route_coords; coords[routeSA[1], :]']\n                lat = route_coords[:, 1]\n                lon = route_coords[:, 2]\n                TyAppDesigner.plot(app.UIAxes, lon, lat, \"b-o\")\n                title(app.UIAxes, \"TSP 最优路径图\")\n                xlabel(app.UIAxes, \"经度\")\n                ylabel(app.UIAxes, \"纬度\")\n                grid(app.UIAxes, \"on\")\n            end\n\n        end\n\n        # Button3PushedFcn function:Button3\n        function Button3PushedFcn(app,event)\n\n            # 清空导入的数据\n            app.cityCoords = zeros(50, 2)\n            app.cityNames = String[]\n            \n            # 清空最优距离\n            app.EditField5.Value = \"\"\n            \n            # 清空最优路径\n            app.TextArea.Value = \"\"\n            \n            # 清空绘图\n            # 同元专用：强制清空画布，永不报错！\n            TyAppDesigner.plot(app.UIAxes, [0], [0])  # 画一个空点覆盖\n            \n            \n            println(\"✅ 已重置所有数据\")\n      \n        end\n\n        # Button2PushedFcn function:Button2\n        function Button2PushedFcn(app,event)\n            # 检查是否有结果\n            if isempty(app.cityNames) || isempty(app.TextArea.Value)\n                app.TextArea.Value = \"❌ 没有可导出的数据，请先运行算法\"\n                return\n            end\n\n            # 获取算法名\n            algo_name = app.DropDown.Value\n\n            # 获取距离和路径\n            dist_str = app.EditField5.Value\n            path_str = app.TextArea.Value\n\n            if isempty(dist_str) || isempty(path_str)\n                app.TextArea.Value = \"❌ 数据不完整，无法导出\"\n                return\n            end\n\n            # ===== 【自选文件夹】弹出选择导出目录 =====\n            export_dir = uigetdir(\"选择导出结果的文件夹\")\n            \n            # 如果用户取消选择，直接退出\n            if export_dir == \"\"\n                app.TextArea.Value = \"❌ 已取消导出\"\n                return\n            end\n\n            # 导出文件名（固定/可修改）\n            export_filename = \"TSP_结果汇总.csv\"\n            export_path = joinpath(export_dir, export_filename)\n\n            # ===== 构造一行数据 =====\n            # 把路径中的箭头换成分号（避免 CSV 逗号冲突）\n            clean_path = replace(path_str, \" → \" => \";\")\n\n            # CSV 一行\n            line = \"$algo_name,$dist_str,\\\"$clean_path\\\"\\n\"\n\n            # ===== 判断文件是否存在 =====\n            file_exists = isfile(export_path)\n\n            open(export_path, \"a\") do f\n                # 如果文件不存在，先写表头\n                if !file_exists\n                    header = \"算法名称,最优距离(km),最优路径\\n\"\n                    write(f, header)\n                end\n                write(f, line)\n            end\n\n            app.TextArea.Value = \"✅ 已追加导出到 CSV 文件！\\n\\n📄 文件路径：\\n$export_path\"\n            println(\"✅ 已追加导出到 CSV：$export_path\")\n        end\n\n        # Create UIFigure and components\n        function createComponents(app)\n            # Create UIFigure\n            app.UIFigure = TyAppDesigner.uifigure(Visible=false)\n            app.UIFigure.Position = [100,100,808,764]\n            app.UIFigure.Color = [0.8,0.8,0.8]\n            app.UIFigure.Name = raw\"Syslab App\"\n\n            # Create Label\n            app.Label = TyAppDesigner.uilabel(app.UIFigure)\n            app.Label.Position = [2,1,807,107]\n            app.Label.Text = raw\"基于启发式算法的TSP问题最优路径及可视化设计\"\n            app.Label.FontSize = 24\n            app.Label.FontColor = [0.15,0.15,0.15]\n\n            # Create DropDown\n            app.DropDown = TyAppDesigner.uidropdown(app.UIFigure)\n            app.DropDown.Position = [21,190,228,66]\n            app.DropDown.Label = raw\"算法选择\"\n            app.DropDown.FontSize = 18\n            app.DropDown.Items = [raw\"遗传算法\",raw\"粒子群算法\",raw\"模拟退火算法\"]\n            app.DropDown.Value = raw\"遗传算法\"\n            app.DropDown.ItemsData = [raw\"遗传算法\",raw\"粒子群算法\",raw\"模拟退火算法\"]\n\n            # Create EditField\n            app.EditField = TyAppDesigner.uieditfield(app.UIFigure)\n            app.EditField.Position = [21,114,110,69]\n            app.EditField.Label = raw\"姓名\"\n            app.EditField.Editable = false\n            app.EditField.FontSize = 14\n            app.EditField.Value = raw\"\"\n\n            # Create EditField2\n            app.EditField2 = TyAppDesigner.uieditfield(app.UIFigure)\n            app.EditField2.Position = [145,113,164,70]\n            app.EditField2.Label = raw\"学号\"\n            app.EditField2.Editable = false\n            app.EditField2.FontSize = 14\n            app.EditField2.Value = raw\"\"\n\n            # Create EditField3\n            app.EditField3 = TyAppDesigner.uieditfield(app.UIFigure)\n            app.EditField3.Position = [320,112,119,71]\n            app.EditField3.Label = raw\"班级\"\n            app.EditField3.Editable = false\n            app.EditField3.FontSize = 14\n            app.EditField3.Value = raw\"\"\n\n            # Create EditField4\n            app.EditField4 = TyAppDesigner.uieditfield(app.UIFigure)\n            app.EditField4.Position = [458,113,338,70]\n            app.EditField4.Label = raw\"完成时间\"\n            app.EditField4.Editable = false\n            app.EditField4.FontSize = 14\n\n            # Create Button\n            app.Button = TyAppDesigner.uibutton(app.UIFigure)\n            app.Button.Position = [51,359,118,33]\n            app.Button.Text = raw\"开始求解\"\n            app.Button.ButtonPushedFcn = raw\"ButtonPushedFcn\"\n\n            # Create Button2\n            app.Button2 = TyAppDesigner.uibutton(app.UIFigure)\n            app.Button2.Position = [49,512,122,32]\n            app.Button2.Text = raw\"导出结果\"\n            app.Button2.ButtonPushedFcn = raw\"Button2PushedFcn\"\n\n            # Create Button3\n            app.Button3 = TyAppDesigner.uibutton(app.UIFigure)\n            app.Button3.Position = [50,441,121,31]\n            app.Button3.Text = raw\"重置\"\n            app.Button3.ButtonPushedFcn = raw\"Button3PushedFcn\"\n\n            # Create EditField5\n            app.EditField5 = TyAppDesigner.uieditfield(app.UIFigure)\n            app.EditField5.Position = [21,629,213,36]\n            app.EditField5.Label = raw\"最优距离(km)\"\n            app.EditField5.FontSize = 18\n            app.EditField5.Editable = false\n\n            # Create TextArea\n            app.TextArea = TyAppDesigner.uitextarea(app.UIFigure)\n            app.TextArea.Position = [259,212,536,217]\n            app.TextArea.Label = raw\"最优路径\"\n            app.TextArea.HorizontalAlignment = raw\"left\"\n            app.TextArea.FontSize = 18\n            app.TextArea.Editable = false\n\n            # Create Button5\n            app.Button5 = TyAppDesigner.uibutton(app.UIFigure)\n            app.Button5.Position = [53,283,116,32]\n            app.Button5.Text = raw\"导入数据\"\n            app.Button5.ButtonPushedFcn = raw\"Button5PushedFcn\"\n\n            # Create UIAxes\n            app.UIAxes = TyAppDesigner.uiaxes(app.UIFigure)\n            app.UIAxes.Position = [313,441,482,313]\n\n            # Show the figure after all components are created\n            app.UIFigure.Visible= true\n        end\n\n        # App creation\n        function initApp(app)\n            # Create UIFigure and components\n            app.createComponents()\n\n            # Register the app with App Designer\n            TyAppDesigner.registerApp(app, app.UIFigure; startup_function=\"StartupFcn\")\n\n            # Execute the startup function\n            app.StartupFcn()\n\n            return app\n        end\n\n        # App deletion\n        function delete(app)\n            # Delete UIFigure when app is deleted\n            TyAppDesigner.delete(app, app.UIFigure)\n        end\n    end\n\n    # Create an APP instance\n    Instance = App().initApp()\nend"
+}
