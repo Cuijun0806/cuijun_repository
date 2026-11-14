@@ -1,0 +1,91 @@
+# ============================================================
+# cuijun_repository .gitignore
+# 目标：不把 IDE 配置、缓存、编译产物、日志和大文件提交进仓库
+# 注意：已经被 git 跟踪（已提交）的文件不受本文件影响，
+#       如需从仓库移除请用 git rm --cached <file>（不会删本地文件）
+# ============================================================
+
+# ---------- 操作系统 / 编辑器临时文件 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+~$*
+*.tmp
+*.bak
+
+# ---------- IDE 配置 ----------
+.idea/
+.vscode/
+*.iml
+*.code-workspace
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.tox/
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---------- Java / JVM 编译产物 ----------
+out/
+target/
+*.class
+
+# ---------- 日志与训练运行记录 ----------
+*.log
+log/
+logs/
+runs/
+wandb/
+lightning_logs/
+mlruns/
+
+# ---------- 模型权重（如确实要入库：git add -f <file>） ----------
+*.pth
+*.pt
+*.ckpt
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.safetensors
+*.h5
+*.hdf5
+*.h5ad
+*.npy
+*.npz
+*.parquet
+*.feather
+
+# ---------- 大文件：媒体 / 压缩包（GitHub 单文件上限 100MB） ----------
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.iso
+*.dmg
+
+# ---------- 其他依赖目录 ----------
+node_modules/
