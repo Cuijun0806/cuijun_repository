@@ -53,13 +53,11 @@ class LabelSmoothing(nn.Module):
     def forward(self, pred, target):
         pred = pred.contiguous().view(-1, pred.size(-1))
         target = target.contiguous().view(-1)
-        true_dist = pred.data.clone()
+        true_dist = pred.detach().clone()
         true_dist.fill_(self.smoothing / (self.vocab_size - 2))
         true_dist.scatter_(1, target.data.unsqueeze(1), self.confidence)
         true_dist[:, self.padding_idx] = 0
-        mask = torch.nonzero(target.data == self.padding_idx)
-        if mask.dim() > 0:
-            true_dist.index_fill_(0, mask.squeeze(), 0.0)
+        true_dist[target == self.padding_idx] = 0.0
         return self.criterion(pred, true_dist)
 
 def greedy_decode(model, src, src_mask, max_len, start_symbol):
@@ -77,11 +75,11 @@ def greedy_decode(model, src, src_mask, max_len, start_symbol):
     return ys
 
 def data_gen(vocab_size, batch_size, n_batches, max_seq_len=10):
-    """生成随机训练数据（演示用）"""
+    """Synthetic copy task: the target is the source, preceded by BOS=1."""
     for i in range(n_batches):
         seq_len = torch.randint(3, max_seq_len + 1, (1,)).item()
-        src = torch.randint(1, vocab_size, (batch_size, seq_len))
-        tgt = torch.randint(1, vocab_size, (batch_size, seq_len + 1))
+        src = torch.randint(2, vocab_size, (batch_size, seq_len))
+        tgt = torch.cat([torch.ones(batch_size, 1, dtype=torch.long), src], dim=1)
         tgt_y = tgt[:, 1:]          # 目标输出（右移一位）
         tgt_input = tgt[:, :-1]     # 解码器输入
         yield src, tgt_input, tgt_y
@@ -98,7 +96,7 @@ def build_transformer(src_vocab_size=1000, tgt_vocab_size=1000,
     encoder_layer = EncoderLayer(d_model, self_attn_encoder, ff_encoder, dropout)
     encoder = Encoder(encoder_layer, N)
 
-    target_embed = c(source_embed)
+    target_embed = Embedding(tgt_vocab_size, d_model)
     target_position = c(source_position)
     self_attn_decoder = c(self_attn_encoder)
     src_attn_decoder = c(self_attn_encoder)
@@ -124,6 +122,7 @@ def train():
     print('          Transformer 模型训练流程')
     print('=' * 60)
 
+    torch.manual_seed(42)
     # ------------------ 超参数 ------------------
     src_vocab_size = 1000
     tgt_vocab_size = 1000
@@ -200,9 +199,9 @@ def train():
                       f'LR: {optimizer._rate:.6f}')
 
         avg_loss = epoch_loss / epoch_tokens
-        ppl = math.exp(min(avg_loss, 10))
+        exp_loss = math.exp(min(avg_loss, 10))
         print(f'  >>> Epoch {epoch + 1} 完成 | '
-              f'平均Loss: {avg_loss:.3f} | 困惑度: {ppl:.2f}')
+              f'平均Loss: {avg_loss:.3f} | exp(smoothed KL): {exp_loss:.2f}')
 
     # ------------------ 4. 保存模型 ------------------
     print(f'\n[4] 保存模型 ...')
@@ -217,15 +216,16 @@ def train():
     # ------------------ 5. 测试推理 ------------------
     print(f'\n[5] 测试推理（贪心解码）...')
     model.eval()
-    test_src = torch.randint(1, src_vocab_size, (2, 8)).to(device)
+    test_src = torch.randint(2, src_vocab_size, (2, 8)).to(device)
     test_src_mask = (test_src != 0).unsqueeze(-2)
     with torch.no_grad():
         result = greedy_decode(model, test_src, test_src_mask,
-                               max_len=10, start_symbol=1)
+                               max_len=test_src.size(1) + 1, start_symbol=1)
         print(f'  输入形状: {test_src.shape}')
         print(f'  输出形状: {result.shape}')
         print(f'  输入序列:  {test_src[0].tolist()}')
         print(f'  输出序列:  {result[0].tolist()}')
+        print(f'  Copy token accuracy (2 examples): {(result[:, 1:] == test_src).float().mean().item():.4f}')
 
     print(f'\n{"=" * 60}')
     print(f'           训练完成!')
