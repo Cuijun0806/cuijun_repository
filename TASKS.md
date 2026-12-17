@@ -88,7 +88,7 @@ may be committed to the existing branch/PR.
 - P1 biological experiment is skipped, and full P2 GPU training is deferred by user.
 - P5 public repositories/history migration need approval; P6 is a design only.
 - Check the exact pushed revision's GitHub Actions; do not substitute old green checks.
-- SYNC BLOCKER: eight local commits end at `43ba59b`; ordinary Git push failed
-  because no local GitHub credentials are configured. Standard interactive login
-  has been requested from the user. The remote PR still points to `21d15fc`
-  until authentication and push succeed. Do not claim the updated CI is green.
+- SYNC RESOLVED: user completed GitHub login; normal fast-forward push from
+  `21d15fc` to `6bae1ad` succeeded. No force push, merge or history rewrite occurred.
+  The next documentation commit records that resolution. Check that final
+  revision's five CI jobs (four Python projects and TSP) before claiming CI green.
