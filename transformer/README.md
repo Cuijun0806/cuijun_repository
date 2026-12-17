@@ -29,7 +29,13 @@ Boolean masks use True for allowed positions; 2-D masks are shared across batch 
 
 ## Limitations and next steps
 
-- The residual/normalization ordering in the existing educational architecture differs from the original paper; document and compare pre-norm and post-norm variants.
+- Residual connections now use standard pre-norm: `x + dropout(sublayer(LayerNorm(x)))`,
+  with a final stack normalization. The 2017 paper uses post-norm:
+  `LayerNorm(x + dropout(sublayer(x)))`. This implementation intentionally chooses
+  pre-norm for an identity gradient path; it is not an exact paper reproduction.
 - Add a held-out copy-task benchmark and real translation data.
-- Compare against PyTorch reference modules; add end-to-end overfit and numerical tests.
+- Reference tests compare multi-head attention outputs and input gradients against
+  `torch.nn.MultiheadAttention`, test pre-norm residuals against `layer_norm`, and
+  check that changing future target tokens cannot change earlier decoder outputs.
+- Run the independent copy-task benchmark before claiming end-to-end learning.
 - Explore decoder-only models, RoPE, RMSNorm, GQA and KV cache in a separate project.

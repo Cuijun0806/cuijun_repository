@@ -36,6 +36,7 @@ def pred_feature_extract(data_dict, time, logger):
     :param logger:日志对象
     :return:
     """
+    time = pd.Timestamp(time).strftime('%Y-%m-%d %H:%M:%S')
     logger.info(f'=========解析预测时间为：{time}所对应的特征==============')
     # 特征列清单
     feature_names = ['hour_00', 'hour_01', 'hour_02', 'hour_03', 'hour_04', 'hour_05',

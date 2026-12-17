@@ -1,0 +1,49 @@
+# Portfolio validation task log
+
+## Baseline (2026-12-17)
+
+- Branch: `refactor/portfolio-readme`; starting revision: `21d15fc`.
+- Original checkout was clean on `main`; isolated linked worktree preserves it.
+- GitHub PR #1: all four regression jobs succeeded at the starting revision.
+- Hardware: RTX 4060 Laptop, 8 GiB VRAM; 16 GiB system RAM (about 5.7 GiB available).
+- CPU environment: Python 3.13.9, PyTorch 2.12.0+cpu, pytest 8.4.2,
+  pandas 2.3.3, sklearn 1.7.2, XGBoost 3.2.0, LightGBM 4.7.0, Biopython 1.87.
+- GPU environment: Python 3.11.15, PyTorch 2.5.1+cu121; CUDA available.
+- Complete local regression after P0 fixes: **24 passed** (Transformer 9,
+  forecasting 6, translation 4, biological classification 5). This includes all
+  17 existing tests plus seven new reference/temporal regressions.
+- Test command: `python scripts/run_regression.py --output <local-output>`;
+  optional `--extra-site <dependency-directory>` supports isolated small dependencies.
+
+## Findings requiring verification
+
+- Forecast CSVs overlap on 2015-07-31. Use only August as the untouched external test.
+- Fixed nonstandard Transformer residual ordering to standard pre-norm, documenting
+  the difference from the paper's post-norm architecture.
+- Installed sacrebleu 2.6.0 in a task-local directory, appended after existing
+  site-packages so its bundled NumPy does not override the working environment.
+- Biological sample/patient metadata and real FASTQ files have not yet been found.
+- Automatic approval service intermittently returned HTTP 403; explicit worktree
+  write permission was granted to continue local work.
+
+## Prioritized work
+
+- [x] P0: run all 17 existing tests; fix timestamp parsing and residual ordering;
+  add output/gradient reference parity, causal isolation and temporal regressions.
+- [ ] P1: rolling chronological load benchmark, model comparison and ablation.
+- [ ] P1: locate real biological data/metadata; never invent sample groups.
+- [ ] P2: smoke translation/copy training; measure resources before full training.
+- [ ] P2: independent held-out evaluation, attention ablation, reference parity.
+- [ ] P3: recover and inspect Julia TSP algorithms; separate computation from GUI.
+- [ ] P4: reproducible test/experiment entry points, manifests and CI.
+- [ ] P5: prepare history-preserving split plan and six local project candidates;
+  obtain confirmation before publishing repositories or migrating raw data.
+- [ ] P6: design CuiAgent only after existing projects are validated and organized.
+
+## Authorization boundaries
+
+Large dependency installs, long GPU training and paid API calls require explicit
+confirmation. No merge, force-push, history rewrite, deletion of original assets,
+new public repository, visibility change or raw-data publication is authorized.
+Only reviewed source, tests, documentation and non-sensitive experiment summaries
+may be committed to the existing branch/PR.

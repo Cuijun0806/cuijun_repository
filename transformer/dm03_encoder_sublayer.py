@@ -23,9 +23,9 @@ class SublayerConnection(nn.Module):
         :param sublayer: 子层函数
         :return: 输出张量
         """
-        residual = x  # 保存输入张量，用于残差连接
-        x = self.dropout(self.norm(sublayer(x)))  #子层处理->层规范化->失活
-        return x + residual  # 残差连接+层规范化
+        # Pre-norm: normalize the input to the sublayer, preserving an identity
+        # residual path. The 2017 paper uses post-norm instead; see README.
+        return x + self.dropout(sublayer(self.norm(x)))
 
 #todo2：测试子层连接
 def use_sublayer_connection():

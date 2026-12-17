@@ -70,10 +70,16 @@ def ana_data(data):
 #特征工程
 def feature_engineering(data,logger):
     # Fixed feature schema shared with the prediction script.
-    feature_data = data.sort_values('time').copy()
+    feature_data = data.copy()
+    # Normalize before sorting/deduplicating: lexical order is not temporal
+    # order for dates such as 2025/1/2 and 2025/1/10.
+    feature_data['time'] = pd.to_datetime(feature_data['time'], format='mixed', errors='raise')
+    if feature_data['time'].isna().any():
+        raise ValueError('Missing timestamps are not valid observations')
+    feature_data = feature_data.sort_values('time').reset_index(drop=True)
     if feature_data['time'].duplicated().any():
         raise ValueError('Duplicate timestamps must be resolved before training')
-    timestamps = pd.to_datetime(feature_data['time'])
+    timestamps = feature_data['time']
     feature_columns = (
         [f'hour_{h:02d}' for h in range(24)]
         + [f'month_{m:02d}' for m in range(1, 13)]
@@ -88,6 +94,7 @@ def feature_engineering(data,logger):
         # Use actual timestamps, rather than assuming each row is one hour apart.
         feature_data[name] = (timestamps - pd.Timedelta(hours=hours)).map(history)
     feature_data = feature_data.dropna(subset=feature_columns + ['power_load'])
+    feature_data['time'] = feature_data['time'].dt.strftime('%Y-%m-%d %H:%M:%S')
     logger.info('Valid feature rows: %s', len(feature_data))
 
     return feature_data,feature_columns
