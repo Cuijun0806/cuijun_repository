@@ -10,8 +10,8 @@ This repository collects practical implementations of statistical learning, mach
 |---|---|---|
 | [Power Load Forecasting](PowerPredict_project/) | XGBoost、时间特征、历史负荷、单步预测 | 训练、预测、日志及可视化；需重新评估 |
 | [Transformer from Scratch](transformer/) | PyTorch、multi-head attention、encoder-decoder、Noam、label smoothing | 组件实现与合成任务演示 |
-| [English–French Translation](english2franch/) | GRU、Seq2Seq、attention、teacher forcing | 训练与贪心推理；独立测试集评估待补 |
-| [Bio-sequence Classification](Single-Cell%20Microbial%20Infection%20Status%20Prediction%20Project/) | FASTQ、K-mer、logistic regression、random forest | 分类实验；生物样本级分组验证待补 |
+| [English–French Translation](english2franch/) | GRU、Seq2Seq、attention、teacher forcing | 新增批量训练、独立测试集及 BLEU/chrF；待运行 |
+| [Bio-sequence Classification](Single-Cell%20Microbial%20Infection%20Status%20Prediction%20Project/) | FASTQ、K-mer、logistic regression、random forest | 新增样本级分组验证与基线；需真实分组数据 |
 | [TSP Optimization (historical)](https://github.com/Cuijun0806/cuijun_repository/commit/eddfcd2eaf6d6698d8023d731fe0301f979e87ca) | Julia、遗传算法、粒子群、模拟退火 | 历史课程设计，未重新运行 |
 
 ## Learning notes | 学习记录
@@ -26,10 +26,14 @@ Use a separate Python virtual environment for each project. See the project READ
 
 ## Roadmap | 后续计划
 
-- [ ] Forecasting: chronological validation, baseline and feature ablation; rerun metrics.
-- [ ] Transformer: masking and numerical tests, learnable toy task, then real sequence modeling.
-- [ ] Translation: held-out evaluation, padding-aware training, BLEU/chrF.
-- [ ] Bio-sequence: sample-level groups and leakage-aware evaluation.
+- [x] Forecasting: chronological holdout and persistence baselines implemented.
+- [ ] Forecasting: rerun metrics, rolling CV and feature ablation.
+- [x] Transformer: masking fixes, numerical tests and learnable toy task implemented.
+- [ ] Transformer: run tests/training and extend to real sequence modeling.
+- [x] Translation: held-out evaluation, padding-aware training and BLEU/chrF implemented.
+- [ ] Translation: rerun training and report held-out metrics.
+- [x] Bio-sequence: group-aware evaluation and baselines implemented.
+- [ ] Bio-sequence: obtain true sample metadata and rerun experiments.
 - [ ] Agent engineering: tool calling, MCP, context management and evaluation (planned, not yet implemented here).
 
 ## Reproducibility & responsible use
