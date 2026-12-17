@@ -2,11 +2,12 @@ import sys
 from pathlib import Path
 
 import torch
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from batched_translation import (
     PAD, EOS, UNK, Translator, encode, evaluate, make_loader,
-    split_pairs, tokenize, vocabulary,
+    split_pairs, tokenize, vocabulary, metric_percent,
 )
 
 
@@ -92,3 +93,22 @@ def test_batched_evaluation_matches_single_sentence_evaluation():
     one = evaluate(model, pairs, sv, tv, torch.device("cpu"), max_steps=3, batch_size=1)
     batch = evaluate(model, pairs, sv, tv, torch.device("cpu"), max_steps=3, batch_size=8)
     assert one == batch
+
+
+def test_metric_boundaries_reject_real_errors_instead_of_clipping():
+    assert metric_percent(100.00000000000004) == 100
+    assert metric_percent(-1e-12) == 0
+    assert metric_percent(73.25) == 73.25
+    for invalid in [100.001, -0.01, float('nan'), float('inf')]:
+        with pytest.raises(ValueError):
+            metric_percent(invalid)
+
+
+def test_perfect_multi_reference_translation_is_exactly_100(monkeypatch):
+    pairs = [(("a",), ("x",)), (("a",), ("y",)), (("b",), ("x",))]
+    sv, tv = vocabulary(s for s, _ in pairs), vocabulary(t for _, t in pairs)
+    model = Translator(len(sv), len(tv), hidden=8)
+    monkeypatch.setattr(model, 'generate', lambda src, steps: torch.tensor(
+        [[tv['x'], EOS]] * src.size(0), device=src.device))
+    report = evaluate(model, pairs, sv, tv, torch.device('cpu'), max_steps=3)
+    assert report['bleu'] == report['chrf'] == 100

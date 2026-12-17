@@ -23,7 +23,12 @@ julia --startup-file=no TSP-Optimization-Solver/test/runtests.jl
 The runner uses separate interpreters for project imports, reports each exit code
 and retains stdout/stderr plus a summary JSON. No failing test is suppressed.
 All 17 original regressions pass; after correctness/experiment additions, the
-four Python suites have 30 tests. TSP has 127 passing Julia assertions.
+four Python suites have 32 tests. TSP has 127 passing Julia assertions.
+
+CI additionally exposed SacreBLEU's perfect-score floating-point roundoff
+(100.00000000000004). The metric boundary normalizes only 1e-10 boundary noise;
+nonfinite or genuinely invalid values raise errors. Original strict assertions
+remain, with a perfect multi-reference golden fixture and invalid-value tests.
 
 On restricted Windows systems, pytest's existing default temp/cache directories
 may be inaccessible. Use a new task-owned --basetemp and cache_dir (the runner

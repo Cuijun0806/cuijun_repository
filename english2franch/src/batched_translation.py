@@ -1,6 +1,7 @@
 """Batched GRU translation with held-out source groups and masked additive attention."""
 import argparse
 import json
+import math
 import random
 import re
 import unicodedata
@@ -162,6 +163,19 @@ def decode(ids, inverse):
     return " ".join(words)
 
 
+def metric_percent(score):
+    """Normalize floating-point boundary noise, rejecting real invalid scores."""
+    score = float(score)
+    if not math.isfinite(score):
+        raise ValueError('Metric score must be finite')
+    if 0 <= score <= 100:
+        return score
+    for boundary in (0.0, 100.0):
+        if math.isclose(score, boundary, rel_tol=0, abs_tol=1e-10):
+            return boundary
+    raise ValueError('Metric score is outside [0, 100] beyond rounding tolerance')
+
+
 @torch.no_grad()
 def evaluate(model, pairs, src_vocab, tgt_vocab, device, max_steps=31, batch_size=32):
     model.eval()
@@ -186,8 +200,8 @@ def evaluate(model, pairs, src_vocab, tgt_vocab, device, max_steps=31, batch_siz
     chrf = sacrebleu.metrics.CHRF()
     return {
         "source_sentences": len(grouped),
-        "bleu": bleu.corpus_score(hypotheses, streams).score,
-        "chrf": chrf.corpus_score(hypotheses, streams).score,
+        "bleu": metric_percent(bleu.corpus_score(hypotheses, streams).score),
+        "chrf": metric_percent(chrf.corpus_score(hypotheses, streams).score),
         "bleu_signature": str(bleu.get_signature()),
         "chrf_signature": str(chrf.get_signature()),
         "examples": [{"source": " ".join(source), "hypothesis": hypothesis, "references": refs}

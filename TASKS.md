@@ -37,7 +37,7 @@
   Retain code tests; do not fabricate real-data results or sample identifiers.
 - [x] P2: GPU smoke training/evaluation completed for translation attention/no-attention
   and Transformer copy. Preserve measured low-quality outputs as smoke evidence.
-- [x] P2: current Python suites: **30 passed** (9 + 9 + 7 + 5), including forcing
+- [x] P2: current Python suites: **32 passed** (9 + 9 + 9 + 5), including forcing
   isolation, padding invariance and batched metric parity.
 - [ ] P2 DEFERRED BY USER: full GPU training declined on 2026-12-17.
   Do not launch it automatically; no full-training quality claims are made.
@@ -79,6 +79,14 @@ may be committed to the existing branch/PR.
   backup or rewrite/delete original history without explicit authorization.
 - The current branch retains tracked Python bytecode from history. Test runner
   should set `PYTHONDONTWRITEBYTECODE=1` so local validation does not churn it.
+
+## CI-discovered regression
+
+- At `91690a5`, four jobs passed; translation failed because SacreBLEU can return
+  `100.00000000000004` for a perfect match. Kept the original strict [0,100] test.
+- Added metric boundary normalization only within 1e-10, rejecting nonfinite or
+  genuinely out-of-range values. Added a perfect multi-reference golden fixture
+  and invalid-score tests. No broad clipping, deleted tests or relaxed assertions.
 
 ## Handoff
 

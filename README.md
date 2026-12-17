@@ -43,7 +43,7 @@ Use a separate Python virtual environment for each project. See the project READ
 
 ## Verified execution | 已验证范围
 
-All 17 original regressions pass; the expanded Python suites have **30 passing
+All 17 original regressions pass; the expanded Python suites have **32 passing
 tests**, plus **127 Julia assertions**. Load forecasting uses an untouched August
 2015 test interval after excluding 24 overlapping hours. Linear regression is
 selected by development CV, with test MAE 57.4704. Deep learning smoke runs verify
