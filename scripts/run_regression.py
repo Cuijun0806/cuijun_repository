@@ -24,7 +24,7 @@ def main() -> int:
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, MPLBACKEND="Agg", OMP_NUM_THREADS="2",
-               MKL_NUM_THREADS="2", PYTHONIOENCODING="utf-8")
+               MKL_NUM_THREADS="2", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     # Appending an optional dependency directory preserves the existing NumPy /
     # Torch installation instead of shadowing it with pip --target dependencies.
     bootstrap = "import site,sys; "

@@ -30,8 +30,11 @@
 
 - [x] P0: run all 17 existing tests; fix timestamp parsing and residual ordering;
   add output/gradient reference parity, causal isolation and temporal regressions.
-- [ ] P1: rolling chronological load benchmark, model comparison and ablation.
-- [ ] P1: locate real biological data/metadata; never invent sample groups.
+- [x] P1: load benchmark completed: 24 overlapping hours excluded; 744 untouched
+  August observations; five models/baselines, three expanding folds and five
+  feature sets. Linear regression selected by CV RMSE (91.8003); test MAE 57.4704.
+- [ ] P1 BLOCKED: no FASTQ files found in repository, desktop, learning-code,
+  numerical-modeling or D:/11 directories; real sample/donor manifest still needed.
 - [ ] P2: smoke translation/copy training; measure resources before full training.
 - [ ] P2: independent held-out evaluation, attention ablation, reference parity.
 - [ ] P3: recover and inspect Julia TSP algorithms; separate computation from GUI.
@@ -47,3 +50,11 @@ confirmation. No merge, force-push, history rewrite, deletion of original assets
 new public repository, visibility change or raw-data publication is authorized.
 Only reviewed source, tests, documentation and non-sensitive experiment summaries
 may be committed to the existing branch/PR.
+
+## Sensitive-material audit
+
+- Historical TSP GUI source (in Git history and local backup) contains hardcoded
+  name and student ID. User has been informed. Do not re-publish the unredacted
+  backup or rewrite/delete original history without explicit authorization.
+- The current branch retains tracked Python bytecode from history. Test runner
+  should set `PYTHONDONTWRITEBYTECODE=1` so local validation does not churn it.
