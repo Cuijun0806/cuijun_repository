@@ -1,7 +1,11 @@
 """Reference parity includes independent weights, masks and input gradients."""
+import sys
+from pathlib import Path
+
 import torch
 from torch import nn
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dm02_encoder_element import MultiHeadAttention, dm04_attention
 from dm03_encoder_sublayer import SublayerConnection
 from dm10_use import build_transformer, subsequent_mask

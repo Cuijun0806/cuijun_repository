@@ -1,0 +1,7 @@
+# Convenience environment; use per-project manifests to avoid unnecessary installs.
+# PyTorch is a large dependency: choose CPU/CUDA wheels explicitly before installing.
+-r transformer/requirements.txt
+-r PowerPredict_project/requirements-experiments.txt
+-r english2franch/requirements-experiments.txt
+-r Single-Cell Microbial Infection Status Prediction Project/requirements.txt
+psutil>=5.9,<8
