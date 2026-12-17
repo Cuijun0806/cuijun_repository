@@ -48,8 +48,11 @@
 - [x] P4: isolated regression runner, root/per-project dependencies, pytest config,
   reproducibility documentation and Julia CI job prepared. CI must still be
   observed at the new pushed revision; prior green checks are not current proof.
-- [ ] P5: prepare history-preserving split plan and six local project candidates;
-  obtain confirmation before publishing repositories or migrating raw data.
+- [x] P5: six source mappings, unpublished staging exporter and history-preserving
+  migration decision document prepared. Export excludes raw data, old weights and
+  identifier/local-path matches; user approval remains required for publication.
+- [ ] P5 PUBLICATION GATE: inspect candidate layouts and choose a reviewed history
+  strategy before creating any independent public repository. No history rewritten.
 - [ ] P6: design CuiAgent only after existing projects are validated and organized.
 
 ## Authorization boundaries
