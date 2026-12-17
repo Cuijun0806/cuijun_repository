@@ -1,5 +1,17 @@
 # Portfolio validation task log
 
+## Java source synchronization (2026-12-17)
+
+- User authorized importing the desktop Java learning code into main.
+- Prepared 27 source files across five modules and 18 required game images.
+- Kept desktop originals unchanged; backed up the previously tracked IDE workspace
+  and removed only that generated file from the Git index.
+- Added JDK 17-targeted build/run entry point, README and Java CI. Local validation:
+  all 27 sources compile; 11 noninteractive console examples and 18 resource checks
+  pass. Verify the branch CI before the user-authorized merge into main.
+- GUI gameplay is not covered by console smoke checks; legacy puzzle behavior
+  is retained and its known validation limits are documented.
+
 ## Baseline (2026-12-17)
 
 - Branch: `refactor/portfolio-readme`; starting revision: `21d15fc`.

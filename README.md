@@ -20,6 +20,7 @@ This repository collects practical implementations of statistical learning, mach
 - [Classical machine learning](learning_code/): regression, classification, clustering, model selection.
 - [Deep learning](DL_learning/): tensors, autograd, ANN, CNN, RNN and optimization.
 - [Natural language processing](NLP/): tokenization, Word2Vec and embeddings.
+- [Java learning and Swing games](JAVA/): language basics, object-oriented examples, Gomoku and sliding puzzle.
 
 ## Getting started | 快速开始
 
