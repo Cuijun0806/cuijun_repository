@@ -58,8 +58,8 @@ def dm04_attention(
         key: torch.Tensor,
         value: torch.Tensor,
         mask: torch.Tensor = None,
-        dropout: float = None,
-        ) -> torch.Tensor:
+        dropout: nn.Module = None,
+        ) -> tuple[torch.Tensor, torch.Tensor]:
     """
     注意力机制：
         公式：softmax(Q*K^T / √d_k) * V
@@ -72,17 +72,18 @@ def dm04_attention(
 
     #2， 应用掩码：softmax后被掩码的位置，注意力权重接近0
     if mask is not None:
-        scores = torch.masked_fill(scores, mask==0, -1e9)
+        mask = mask.to(device=scores.device, dtype=torch.bool)
+        scores = scores.masked_fill(~mask, torch.finfo(scores.dtype).min)
 
     #3， 计算注意力权重：softmax(Q*K^T / √d_k)
     attention_weights = torch.softmax(scores, dim=-1)
 
-    #4， 计算注意力输出：softmax(Q*K^T / √d_k) * V
-    output = torch.matmul(attention_weights, value)
+    # Fully masked rows have zero attention, not a uniform distribution.
+    if mask is not None:
+        attention_weights = attention_weights.masked_fill(~mask, 0.0)
 
-    #5， 应用dropout（可选）
-    if dropout is not None:
-        output = dropout(output)
+    weights = dropout(attention_weights) if dropout is not None else attention_weights
+    output = torch.matmul(weights, value)
     return output, attention_weights
 
 # todo5: 测试注意力机制
@@ -136,7 +137,12 @@ class MultiHeadAttention(nn.Module):
         #判断是否要掩码，QKV的形状为(batch_size, seq_len, embed_dim)
         #mask的形状为(batch_size, seq_len, seq_len)
         if mask is not None:
-            mask = mask.unsqueeze(0)
+            if mask.ndim == 2:
+                mask = mask.unsqueeze(0).unsqueeze(0)
+            elif mask.ndim == 3:
+                mask = mask.unsqueeze(1)
+            elif mask.ndim != 4:
+                raise ValueError('mask must have 2, 3 or 4 dimensions')
 
         #获取batch_size
         self.batch_size = query.size(0)
@@ -165,7 +171,7 @@ def use_mutihead():
 
     query = key = value = position_x
 
-    mask = torch.zeros(4, 4)
+    mask = torch.ones(4, 4, dtype=torch.bool)
 
     result = my_attention(query, key, value, mask)
 
@@ -211,7 +217,7 @@ class LayerNorm(nn.Module):
         """ 前向传播 """
         #计算最后一维度的均值和方差，保持维度不变
         x_mean = x.mean(dim=-1, keepdim=True) 
-        x_var = x.var(dim=-1, keepdim=True)
+        x_var = x.var(dim=-1, keepdim=True, unbiased=False)
         self.batch_size = x.size(0)
         x = x - x_mean
         x = x / torch.sqrt(x_var + self.eps)
