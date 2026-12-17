@@ -1,0 +1,8 @@
+{
+  "Transformer-from-scratch": ["transformer"],
+  "Energy-Load-Forecasting": ["PowerPredict_project"],
+  "TSP-Optimization-Solver": ["TSP-Optimization-Solver"],
+  "Bio-Sequence-Classification": ["Single-Cell Microbial Infection Status Prediction Project"],
+  "Seq2Seq-Translation": ["english2franch"],
+  "AI-Learning-Notes": ["learning_code", "DL_learning", "NLP"]
+}

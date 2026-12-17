@@ -1,4 +1,34 @@
-# 英译法案例：基于 Seq2Seq + 注意力机制的机器翻译
+# English–French Translation | 英法机器翻译
+
+Measured smoke results and attention/no-attention commands are in the
+[experiment protocol](docs/experiment-protocol.md). Full training is deferred;
+the tiny smoke run is not a trained translation benchmark.
+
+## Revised experiment (recommended)
+
+The new entry point is `src/batched_translation.py`. It retains the GRU encoder–decoder idea but implements batched training, packed source sequences, masked Bahdanau-style additive attention and a padding-aware loss.
+
+From this project directory:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest tests -q
+python src/batched_translation.py --epochs 5 --batch-size 32 --seed 42
+```
+
+- Unicode normalization preserves French accents; tokenization and sequence length limits are explicit.
+- Identical normalized sentence pairs are deduplicated. Splitting is by unique normalized English source, so alternative translations of the same sentence never cross train/validation/test partitions. The approximate group ratio is 80/10/10.
+- Source and target vocabularies are fitted on training data only; PAD, BOS, EOS and UNK have distinct indices.
+- Training uses teacher forcing, gradient clipping and token-normalized cross-entropy with PAD excluded. Validation uses teacher-forced NLL for checkpoint selection; final evaluation uses autoregressive greedy decoding on held-out sources.
+- Corpus BLEU and chrF are reported on normalized/tokenized text, including multiple references and metric signatures. These scores are not directly comparable with raw-text official translation benchmarks.
+- A new checkpoint `model/batched_best.pt` is saved with vocabulary and architecture metadata. It is incompatible with the legacy weights; retraining is necessary. Seeds improve repeatability but do not guarantee bitwise-identical GPU results.
+
+No revised real-data metrics are available until training is rerun. Exact-source grouping does not eliminate all paraphrase or corpus-level duplicates. Dataset origin and redistribution rights still need verification.
+
+## Historical implementation (preserved)
+
+The following original documentation and figures describe the earlier single-example training version in `src/english2french.py`. They are retained for learning history, not as evidence of independent test performance.
+
 
 本项目使用 **PyTorch** 实现了一个基于 **Seq2Seq（编码器-解码器）框架** 的英文翻译法文的机器翻译模型，并引入了**注意力机制（Attention）** 与 **Teacher Forcing** 技巧。代码结构清晰、注释详细，适合作为 NLP 序列到序列任务的入门学习案例。
 

@@ -1,0 +1,239 @@
+{
+  "purpose": "smoke",
+  "seed": 42,
+  "device": "cuda",
+  "torch": "2.5.1+cu121",
+  "epochs": 1,
+  "hidden": 32,
+  "batch_size": 32,
+  "max_tokens": 12,
+  "teacher_forcing": 0.5,
+  "learning_rate": 0.001,
+  "data_sha256": "7b396d84ba2d529ead65a7d6bb167a5377c19457c97f801faf71da9019abb75c",
+  "source_sha256": {
+    "experiment.py": "39228eea45f00b70e63d973959b5424bb659c939165e9d67c701aca336c661ff",
+    "batched_translation.py": "590390995f3f40da84dd9678aabd6315ecc60b1c93f5ecc13e9f3873929b49cc"
+  },
+  "pair_counts": {
+    "train": 147,
+    "validation": 15,
+    "test": 18
+  },
+  "source_counts": {
+    "train": 104,
+    "validation": 12,
+    "test": 12
+  },
+  "split_sha256": {
+    "train": "802e7c41e044b9e38828defbae30880a2c6b80c49a6317c4941d327bb1ed587f",
+    "validation": "7a1a96b8e193cb983424d95ee7add7748dd8d5bb86f4e4e43ac606304b873220",
+    "test": "689e85fec71b4e4cf9f183d8a0432cdb59489ccffc8d1e77feba23c41ba9150d"
+  },
+  "vocabulary_sizes": {
+    "source": 222,
+    "target": 270
+  },
+  "models": {
+    "attention": {
+      "best_epoch": 1,
+      "history": [
+        {
+          "epoch": 1,
+          "train_nll": 5.594428136889376,
+          "validation_nll": 5.601386810017523
+        }
+      ],
+      "test": {
+        "source_sentences": 12,
+        "bleu": 0.3387854523998936,
+        "chrf": 13.58412914593718,
+        "bleu_signature": "nrefs:var|case:mixed|eff:yes|tok:none|smooth:exp|version:2.6.0",
+        "chrf_signature": "nrefs:var|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0",
+        "examples": [
+          {
+            "source": "he is anxious to read the book .",
+            "hypothesis": "si chanson gare ce forme innocence sueur te heures gens innocence sueur sueur",
+            "references": [
+              "il est impatient de lire le livre ."
+            ]
+          },
+          {
+            "source": "he s a nervous wreck .",
+            "hypothesis": "si prendrais ait te sois toutes toutes toutes toutes toutes toutes toutes pour",
+            "references": [
+              "c est une boule de nerfs .",
+              "il est nerveusement use ."
+            ]
+          },
+          {
+            "source": "i am rather happy .",
+            "hypothesis": "si chanson gare ce forme innocence ur innocence sueur sueur rien parle gens",
+            "references": [
+              "je suis assez content ."
+            ]
+          },
+          {
+            "source": "i am very interested in music .",
+            "hypothesis": "si chanson gare ce forme innocence ur innocence sueur sueur hors hors vais",
+            "references": [
+              "je suis tres interesse par la musique ."
+            ]
+          },
+          {
+            "source": "i m feeling dizzy .",
+            "hypothesis": "si gare pense ce forme pommes vas vais pense vais pense vais pense",
+            "references": [
+              "j ai la tete qui me tourne .",
+              "j ai la tete qui tourne ."
+            ]
+          },
+          {
+            "source": "i m not convinced of that .",
+            "hypothesis": "si decisions parle auteur parle auteur contente ravie toutes toutes toutes toutes toutes",
+            "references": [
+              "je n en suis pas convaincu .",
+              "je n en suis pas convaincue ."
+            ]
+          },
+          {
+            "source": "i m not inspired anymore .",
+            "hypothesis": "si gare pense ce forme pommes vas vais pense vais pense vais pense",
+            "references": [
+              "je ne suis plus inspiree ."
+            ]
+          },
+          {
+            "source": "i m really sleepy .",
+            "hypothesis": "si gare pense ce forme pommes vas vais pense vais pense vais pommes",
+            "references": [
+              "j ai vraiment sommeil ."
+            ]
+          },
+          {
+            "source": "she is always hard at work .",
+            "hypothesis": "si chanson gare ce forme innocence ur sueur sueur te heures gens innocence",
+            "references": [
+              "elle est toujours apre au travail ."
+            ]
+          },
+          {
+            "source": "we re all different .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes toutes pour toutes toutes toutes pour",
+            "references": [
+              "nous sommes tous differents .",
+              "nous sommes toutes differentes ."
+            ]
+          }
+        ]
+      },
+      "seconds": 0.901861899998039,
+      "parameters": 42478,
+      "peak_cuda_mib": 26.822265625
+    },
+    "no_attention": {
+      "best_epoch": 1,
+      "history": [
+        {
+          "epoch": 1,
+          "train_nll": 5.602266503089423,
+          "validation_nll": 5.609025901723131
+        }
+      ],
+      "test": {
+        "source_sentences": 12,
+        "bleu": 0.3387854523998936,
+        "chrf": 15.309590175527019,
+        "bleu_signature": "nrefs:var|case:mixed|eff:yes|tok:none|smooth:exp|version:2.6.0",
+        "chrf_signature": "nrefs:var|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0",
+        "examples": [
+          {
+            "source": "he is anxious to read the book .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "il est impatient de lire le livre ."
+            ]
+          },
+          {
+            "source": "he s a nervous wreck .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "c est une boule de nerfs .",
+              "il est nerveusement use ."
+            ]
+          },
+          {
+            "source": "i am rather happy .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "je suis assez content ."
+            ]
+          },
+          {
+            "source": "i am very interested in music .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "je suis tres interesse par la musique ."
+            ]
+          },
+          {
+            "source": "i m feeling dizzy .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "j ai la tete qui me tourne .",
+              "j ai la tete qui tourne ."
+            ]
+          },
+          {
+            "source": "i m not convinced of that .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "je n en suis pas convaincu .",
+              "je n en suis pas convaincue ."
+            ]
+          },
+          {
+            "source": "i m not inspired anymore .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "je ne suis plus inspiree ."
+            ]
+          },
+          {
+            "source": "i m really sleepy .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "j ai vraiment sommeil ."
+            ]
+          },
+          {
+            "source": "she is always hard at work .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "elle est toujours apre au travail ."
+            ]
+          },
+          {
+            "source": "we re all different .",
+            "hypothesis": "si prendrais toutes toutes toutes toutes toutes pour tu decisions d rien anglais",
+            "references": [
+              "nous sommes tous differents .",
+              "nous sommes toutes differentes ."
+            ]
+          }
+        ]
+      },
+      "seconds": 0.07966149999992922,
+      "parameters": 42478,
+      "peak_cuda_mib": 26.388671875
+    }
+  },
+  "seconds": 3.5726004000171088,
+  "rss_mib": 1159.9375,
+  "limitations": [
+    "One seed; not a statistically powered comparison",
+    "No-attention retains decoder dimensions with zero per-step context",
+    "Train loss uses scheduled teacher forcing; validation uses full teacher forcing",
+    "Exact source groups separated; near-duplicate templates may remain",
+    "Smoke runs verify execution, not translation quality"
+  ]
+}

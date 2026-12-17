@@ -28,6 +28,7 @@ __pycache__/
 *$py.class
 .ipynb_checkpoints/
 .pytest_cache/
+pytest-cache-files-*/
 .mypy_cache/
 .coverage
 htmlcov/
@@ -89,3 +90,13 @@ mlruns/
 
 # ---------- 其他依赖目录 ----------
 node_modules/
+
+# Local experiment artifacts and unpublished repository candidates
+.local-results/
+.portfolio-staging/
+manifest.private.csv
+*.fastq
+*.fq
+.env
+.env.*
+!.env.example

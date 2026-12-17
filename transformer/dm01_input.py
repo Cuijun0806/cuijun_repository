@@ -75,11 +75,11 @@ class PositionalEncoding(nn.Module):
         #定义一个位置列向量
         position = torch.arange(0, max_len).unsqueeze(1)  # [60,1]
         #定义一个变化矩阵
-        div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(100000) / d_model))  # [1,256]
+        div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000) / d_model))  # [1,256]
 
         # 计算位置编码：维度自匹配
         pe[:, 0::2] = torch.sin(position * div_term)  # [60,256]
-        pe[:, 1::2] = torch.cos(position * div_term)  # [60,256]
+        pe[:, 1::2] = torch.cos(position * div_term[:d_model // 2])  # [60,256]
 
         pe = pe.unsqueeze(0)  #升维
 
@@ -89,7 +89,9 @@ class PositionalEncoding(nn.Module):
     def forward(self, x):
         """ 前向传播 """
         # 加入位置编码,把词向量和位置编码相加
-        x = x + self.pe[:, :x.size(1)]
+        if x.size(1) > self.max_len:
+            raise ValueError('Sequence exceeds positional encoding capacity')
+        x = x + self.pe[:, :x.size(1)].to(dtype=x.dtype)
         return self.dropout(x)
 
 # todo4: 测试

@@ -1,0 +1,53 @@
+{
+  "purpose": "smoke",
+  "seed": 42,
+  "torch": "2.5.1+cu121",
+  "device": "cuda",
+  "d_model": 32,
+  "head": 4,
+  "layers": 1,
+  "d_ff": 64,
+  "dropout": 0,
+  "vocab_size": 16,
+  "optimizer": "Adam + Noam(factor=1,warmup=80,betas=(0.9,0.98),eps=1e-9)",
+  "loss": "token-average NLL, ignore PAD=0",
+  "batch_size": 32,
+  "split_sizes": [
+    128,
+    32,
+    32
+  ],
+  "history": [
+    {
+      "epoch": 1,
+      "train_nll": 2.9422143063495483,
+      "validation_nll": 3.0035205737964525
+    }
+  ],
+  "test": {
+    "token_accuracy": 0.059782608695652176,
+    "sequence_accuracy": 0.0,
+    "test_sequences": 32,
+    "test_tokens": 184
+  },
+  "split_sha256": {
+    "train": "43a5965eca47b970c4c8b56ae6efc3016bc83e727853b5a9fc990bb38c56d992",
+    "validation": "c05e263f8b14ae53b6a30b8e31a6082ffdd0534e599d267e9dcfba81e1bb70bd",
+    "test": "57479ab42b1280cc531d19ad255f96081c968575920bb68ba27cede40aee6d72"
+  },
+  "source_sha256": {
+    "scripts\\copy_benchmark.py": "09c49414a2c8576a3baace00d1fb65f1973f28b1aa7435737469ed9ddb58cbaf",
+    "dm03_encoder_sublayer.py": "8810b8b20286cc872f69b8dda88487d251b0180bbe58f9bb1e03400112e02a2c",
+    "dm10_use.py": "6f8733311973f40114862e5ed0cfd59b83e305e94a6b85a241587ab13389daf6"
+  },
+  "seconds": 1.7149198000552133,
+  "peak_cuda_mib": 19.27490234375,
+  "rss_mib": 1081.84375,
+  "limitations": [
+    "Synthetic copy, not language understanding",
+    "Disjoint exact sequences; same synthetic distribution",
+    "Known target lengths; no EOS learning",
+    "One seed only",
+    "Smoke verifies execution, not learned-task quality"
+  ]
+}

@@ -133,10 +133,10 @@ def use_transformer():
     tgt_y = torch.LongTensor([[9, 10, 11, 12], [13, 14, 15, 16]])
 
     #3,构建输入序列掩码 -> 两个句子，每个句子的掩码，用于填充padding
-    src_mask = torch.zeros(src_x.size(1), src_x.size(1))
+    src_mask = (src_x != 0).unsqueeze(-2)
 
     #4,构建目标序列掩码 -> 两个句子，每个句子的掩码，用于填充padding
-    tgt_mask = torch.zeros(tgt_y.size(1), tgt_y.size(1))
+    tgt_mask = torch.ones(tgt_y.size(1), tgt_y.size(1), dtype=torch.bool).tril()
 
     #5,前向传播
     output = transformer(src_x, tgt_y, src_mask, tgt_mask)

@@ -5,11 +5,9 @@ sys.path.insert(0,os.path.dirname(os.path.dirname(__file__)))   #添加路径，
 import pandas as pd
 import matplotlib.pyplot as plt
 import datetime
+import numpy as np
 from utils.log import Logger
 from utils.common import data_preprocessing
-from xgboost import XGBRegressor
-from sklearn.model_selection import train_test_split
-from sklearn.model_selection import GridSearchCV
 from sklearn.metrics import mean_squared_error, mean_absolute_error,root_mean_squared_error,mean_absolute_percentage_error
 import matplotlib.ticker as mick
 import joblib
@@ -23,7 +21,9 @@ class PowerLoadPredict(object):
         logfile_name='predict'+datetime.datetime.now().strftime('%Y%m%d%H%M%S')
         self.logfile=Logger("",logfile_name).get_logger()
         self.data_sourse=data_preprocessing('data/test.csv')
-        self.data_dict=self.data_sourse.set_index('time').power_load.to_dict()
+        history = data_preprocessing('data/train.csv')
+        combined = pd.concat([history, self.data_sourse]).drop_duplicates(subset='time', keep='last')
+        self.data_dict = combined.set_index('time').power_load.to_dict()
 
 def pred_feature_extract(data_dict, time, logger):
     """
@@ -36,6 +36,7 @@ def pred_feature_extract(data_dict, time, logger):
     :param logger:日志对象
     :return:
     """
+    time = pd.Timestamp(time).strftime('%Y-%m-%d %H:%M:%S')
     logger.info(f'=========解析预测时间为：{time}所对应的特征==============')
     # 特征列清单
     feature_names = ['hour_00', 'hour_01', 'hour_02', 'hour_03', 'hour_04', 'hour_05',
@@ -65,17 +66,17 @@ def pred_feature_extract(data_dict, time, logger):
     his_part = []
     # 前1小时负荷
     last_1h_time = (pd.to_datetime(time) - pd.to_timedelta('1h')).strftime('%Y-%m-%d %H:%M:%S')
-    last_1h_load = data_dict.get(last_1h_time, 600)
+    last_1h_load = data_dict.get(last_1h_time, np.nan)
     # 前2小时负荷
     last_2h_time = (pd.to_datetime(time) - pd.to_timedelta('2h')).strftime('%Y-%m-%d %H:%M:%S')
-    last_2h_load = data_dict.get(last_2h_time, 600)
+    last_2h_load = data_dict.get(last_2h_time, np.nan)
     # 前3小时负荷
     last_3h_time = (pd.to_datetime(time) - pd.to_timedelta('3h')).strftime('%Y-%m-%d %H:%M:%S')
-    last_3h_load = data_dict.get(last_3h_time, 600)
+    last_3h_load = data_dict.get(last_3h_time, np.nan)
 
     # 昨日同时刻负荷
     last_day_time = (pd.to_datetime(time) - pd.to_timedelta('1d')).strftime('%Y-%m-%d %H:%M:%S')
-    last_day_load = data_dict.get(last_day_time, 600)
+    last_day_load = data_dict.get(last_day_time, np.nan)
 
     his_part = [last_1h_load, last_2h_load, last_3h_load, last_day_load]
     # 特征数据，包含小时特征数据，月份特征数据，历史负荷数据
@@ -105,6 +106,7 @@ def prediction_plot(data):
     # 时间展示时旋转45度
     plt.xticks(rotation=45)
     plt.legend()
+    os.makedirs('fig', exist_ok=True)
     plt.savefig('fig/predict.png')
 
 
@@ -125,13 +127,20 @@ if __name__=='__main__':
         # 4.3预测负荷
         # 4.3.1解析特征
         processed_data, feature_cols = pred_feature_extract(data_his_dict, pred_time, pred_obj.logfile)
+        if processed_data[feature_cols].isna().any().any():
+            pred_obj.logfile.warning('Skipping %s: missing lag observations', pred_time)
+            continue
         # 4.3.2 模型预测
         pred_value = model.predict(processed_data[feature_cols])
         # 4.4真实负荷
-        true_value = pred_obj.data_dict.get(pred_time,600)
+        true_value = pred_obj.data_dict[pred_time]
+        if pd.isna(true_value):
+            continue
         pred_obj.logfile.info(f"真实负荷为：{true_value}, 预测负荷为：{pred_value}")
         # 4.5结果保存到evaluate_list，三个元素分别是预测时间、真实负荷、预测负荷
         evaluate_list.append([pred_time, true_value, pred_value[0]])
+    if not evaluate_list:
+        raise ValueError('No evaluable timestamps with complete lag observations')
     # 4.6evaluate_list转为DataFrame
     evaluate_df = pd.DataFrame(evaluate_list, columns=['时间', '真实值', '预测值'])
     # 5.预测结果评价
@@ -139,6 +148,7 @@ if __name__=='__main__':
     mae_score = mean_absolute_error(evaluate_df['真实值'], evaluate_df['预测值'])
     print(f"模型对新数据进行预测的平均绝对误差：{mae_score}")
     pred_obj.logfile.info(f"模型对新数据进行预测的平均绝对误差：{mae_score}")
+    print(f'有效预测样本: {len(evaluate_df)}/{len(pred_times)}')
     # 5.2绘制折线图，查看预测效果
     prediction_plot(evaluate_df)
     plt.show()
