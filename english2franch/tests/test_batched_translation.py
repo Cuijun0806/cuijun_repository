@@ -1,0 +1,55 @@
+import sys
+from pathlib import Path
+
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from batched_translation import (
+    PAD, EOS, UNK, Translator, encode, evaluate, make_loader,
+    split_pairs, tokenize, vocabulary,
+)
+
+
+def test_unicode_tokenization_and_unknown():
+    assert tokenize("Été, très bien!") == ["été", ",", "très", "bien", "!"]
+    vocab = vocabulary([("été",)])
+    assert encode(["inconnu"], vocab) == [UNK, EOS]
+
+
+def test_source_groups_do_not_overlap():
+    pairs = [(("a",), ("x",)), (("a",), ("y",)), (("b",), ("z",)), (("c",), ("w",))]
+    partitions = split_pairs(pairs)
+    groups = [{source for source, _ in part} for part in partitions]
+    assert sum(map(len, groups)) == 3
+    assert len(set.union(*groups)) == 3
+    assert sum(map(len, partitions)) == len(pairs)
+    assert split_pairs(pairs) == partitions
+
+
+def test_padding_attention_and_backward():
+    pairs = [(("a", "b"), ("x", "y")), (("a",), ("x",))]
+    sv = vocabulary(s for s, _ in pairs)
+    tv = vocabulary(t for _, t in pairs)
+    src, tgt = next(iter(make_loader(pairs, sv, tv, 2)))
+    model = Translator(len(sv), len(tv), hidden=8)
+    outputs, hidden, mask = model.encode_source(src)
+    _, _, attention = model.step(torch.ones(2, dtype=torch.long), hidden, outputs, mask)
+    assert torch.count_nonzero(attention[~mask]) == 0
+    torch.testing.assert_close(attention.sum(-1), torch.ones(2))
+    logits = model(src, tgt)
+    assert logits.shape == (2, tgt.shape[1], len(tv))
+    loss = torch.nn.functional.cross_entropy(logits.flatten(0, 1), tgt.flatten(), ignore_index=PAD)
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+
+
+def test_generation_and_multi_reference_metrics():
+    pairs = [(("a",), ("x",)), (("a",), ("y",)), (("b",), ("x",))]
+    sv = vocabulary(s for s, _ in pairs)
+    tv = vocabulary(t for _, t in pairs)
+    model = Translator(len(sv), len(tv), hidden=8)
+    report = evaluate(model, pairs, sv, tv, torch.device("cpu"), max_steps=3)
+    assert report["source_sentences"] == 2
+    assert 0 <= report["bleu"] <= 100
+    assert 0 <= report["chrf"] <= 100
