@@ -51,6 +51,11 @@
 - [x] P5: six source mappings, unpublished staging exporter and history-preserving
   migration decision document prepared. Export excludes raw data, old weights and
   identifier/local-path matches; user approval remains required for publication.
+- [x] P5 candidate validation: all four exported Python suites pass (30 tests),
+  and the exported Julia project passes 127 assertions without the original
+  monorepo import paths. Six local layouts prepared at source revision `79bce42`.
+  Four personal-path learning scripts and one non-UTF-8 historical output were
+  excluded for manual review. No new sensitive-value matches in this round's code.
 - [ ] P5 PUBLICATION GATE: inspect candidate layouts and choose a reviewed history
   strategy before creating any independent public repository. No history rewritten.
 - [x] P6 DESIGN: concrete CuiAgent component contracts, bounded loop, provider
@@ -74,3 +79,12 @@ may be committed to the existing branch/PR.
   backup or rewrite/delete original history without explicit authorization.
 - The current branch retains tracked Python bytecode from history. Test runner
   should set `PYTHONDONTWRITEBYTECODE=1` so local validation does not churn it.
+
+## Handoff
+
+- Seven functional/documentation commits completed before the final portfolio
+  summary; existing PR #1 remains draft and must not be merged automatically.
+- P0, load P1, code-level P2, P3 and P4 local validation are complete.
+- P1 biological experiment is skipped, and full P2 GPU training is deferred by user.
+- P5 public repositories/history migration need approval; P6 is a design only.
+- Check the exact pushed revision's GitHub Actions; do not substitute old green checks.

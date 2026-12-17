@@ -1,8 +1,6 @@
 name: Portfolio regression tests
 
 on:
-  push:
-    branches: [refactor/portfolio-readme]
   pull_request:
   workflow_dispatch:
 

@@ -25,6 +25,13 @@ The final command runs a relatively large educational training configuration and
 
 ## Attention convention
 
+For each head, attention is `softmax(QKᵀ / sqrt(d_k) + mask)V`. Heads are
+concatenated and projected back to d_model. Residual connections preserve the
+input path; LayerNorm normalizes the feature dimension using population variance.
+Sinusoidal encoding uses `sin(pos/10000^(2i/d_model))` and the paired cosine.
+Noam scheduling scales learning rate by
+`d_model^(-1/2) min(step^(-1/2), step * warmup^(-3/2))` after the first step.
+
 Boolean masks use True for allowed positions; 2-D masks are shared across batch and heads, 3-D masks are batch-specific, and 4-D masks are broadcast-compatible with (batch, heads, queries, keys). Fully masked attention rows produce zero weighted values before the output projection.
 
 ## Limitations and next steps

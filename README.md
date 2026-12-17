@@ -8,11 +8,12 @@ This repository collects practical implementations of statistical learning, mach
 
 | Project | 技术与任务 | 当前范围 |
 |---|---|---|
-| [Power Load Forecasting](PowerPredict_project/) | XGBoost、时间特征、历史负荷、单步预测 | 训练、预测、日志及可视化；需重新评估 |
-| [Transformer from Scratch](transformer/) | PyTorch、multi-head attention、encoder-decoder、Noam、label smoothing | 组件实现与合成任务演示 |
-| [English–French Translation](english2franch/) | GRU、Seq2Seq、attention、teacher forcing | 新增批量训练、独立测试集及 BLEU/chrF；待运行 |
-| [Bio-sequence Classification](Single-Cell%20Microbial%20Infection%20Status%20Prediction%20Project/) | FASTQ、K-mer、logistic regression、random forest | 新增样本级分组验证与基线；需真实分组数据 |
-| [TSP Optimization (historical)](https://github.com/Cuijun0806/cuijun_repository/commit/eddfcd2eaf6d6698d8023d731fe0301f979e87ca) | Julia、遗传算法、粒子群、模拟退火 | 历史课程设计，未重新运行 |
+| [Power Load Forecasting](PowerPredict_project/) | XGBoost / LightGBM / linear regression、时序验证、持久性基线 | 实测 3 折滚动验证、744 小时独立测试及特征消融 |
+| [Transformer from Scratch](transformer/) | PyTorch、multi-head attention、pre-norm、Noam | 输出/梯度参考测试及 GPU 复制任务 smoke；正式训练暂缓 |
+| [English–French Translation](english2franch/) | GRU、masked attention、teacher forcing、BLEU/chrF | 有/无注意力 GPU smoke 完成；不声明完整模型质量 |
+| [Bio-sequence Classification](Single-Cell%20Microbial%20Infection%20Status%20Prediction%20Project/) | FASTQ、K-mer、group holdout、LR / RF | 分组逻辑测试通过；原始数据已删除，真实实验跳过 |
+| [TSP Optimization Solver](TSP-Optimization-Solver/) | Julia、GA、permutation PSO、SA | GUI 独立核心；同预算、10 随机种子合成基准 |
+| [CuiAgent design](CuiAgent/) | Agent loop、MCP、adapter、permission/context/memory | 已完成设计规格；尚未实现或评测 |
 
 ## Learning notes | 学习记录
 
@@ -27,14 +28,30 @@ Use a separate Python virtual environment for each project. See the project READ
 ## Roadmap | 后续计划
 
 - [x] Forecasting: chronological holdout and persistence baselines implemented.
-- [ ] Forecasting: rerun metrics, rolling CV and feature ablation.
+- [x] Forecasting: rerun metrics, rolling CV and feature ablation.
 - [x] Transformer: masking fixes, numerical tests and learnable toy task implemented.
-- [ ] Transformer: run tests/training and extend to real sequence modeling.
+- [x] Transformer: run component/reference tests and independent copy smoke.
+- [ ] Transformer: full learning benchmark and real sequence modeling (deferred).
 - [x] Translation: held-out evaluation, padding-aware training and BLEU/chrF implemented.
-- [ ] Translation: rerun training and report held-out metrics.
+- [x] Translation: smoke attention/no-attention training and held-out evaluation.
+- [ ] Translation: full training and multiple-seed quality study (deferred).
 - [x] Bio-sequence: group-aware evaluation and baselines implemented.
-- [ ] Bio-sequence: obtain true sample metadata and rerun experiments.
-- [ ] Agent engineering: tool calling, MCP, context management and evaluation (planned, not yet implemented here).
+- [ ] Bio-sequence: real sample experiments (skipped by user; source data unavailable).
+- [x] TSP: independent solvers, invariants, same-budget seeded comparison.
+- [x] Agent engineering: [concrete architecture and evaluation design](CuiAgent/).
+- [ ] Agent engineering implementation and live integration (not yet implemented).
+
+## Verified execution | 已验证范围
+
+All 17 original regressions pass; the expanded Python suites have **30 passing
+tests**, plus **127 Julia assertions**. Load forecasting uses an untouched August
+2015 test interval after excluding 24 overlapping hours. Linear regression is
+selected by development CV, with test MAE 57.4704. Deep learning smoke runs verify
+execution only and show low-quality outputs; they are not full-training evidence.
+
+See [validation details](docs/VALIDATION.md), [current tasks](TASKS.md) and the
+[unpublished repository split plan](docs/REPOSITORY_SPLIT.md). No new public
+repository was created and no original Git history was rewritten.
 
 ## Reproducibility & responsible use
 
