@@ -53,3 +53,42 @@ def test_generation_and_multi_reference_metrics():
     assert report["source_sentences"] == 2
     assert 0 <= report["bleu"] <= 100
     assert 0 <= report["chrf"] <= 100
+
+
+def test_free_running_does_not_read_target_tokens():
+    torch.manual_seed(22)
+    model = Translator(12, 12, hidden=8).eval()
+    src = torch.tensor([[4, 5, EOS]])
+    first = torch.tensor([[6, 7, EOS]])
+    changed = torch.tensor([[8, 9, EOS]])
+    torch.testing.assert_close(model(src, first, teacher_forcing=0),
+                               model(src, changed, teacher_forcing=0))
+    # Teacher forcing consumes target[t-1], never target[t].
+    a, b = model(src, first, 1), model(src, changed, 1)
+    torch.testing.assert_close(a[:, 0], b[:, 0])
+    assert not torch.allclose(a[:, 1], b[:, 1])
+
+
+def test_no_attention_and_padding_preserve_encoder_state():
+    torch.manual_seed(23)
+    model = Translator(12, 12, hidden=8, use_attention=False).eval()
+    src = torch.tensor([[4, 5, EOS]])
+    padded = torch.tensor([[4, 5, EOS, PAD, PAD]])
+    a, ha, ma = model.encode_source(src)
+    b, hb, mb = model.encode_source(padded)
+    torch.testing.assert_close(ha, hb)
+    token = torch.ones(1, dtype=torch.long)
+    la, _, wa = model.step(token, ha, a, ma)
+    lb, _, wb = model.step(token, hb, b, mb)
+    torch.testing.assert_close(la, lb)
+    assert wa.count_nonzero() == wb.count_nonzero() == 0
+
+
+def test_batched_evaluation_matches_single_sentence_evaluation():
+    torch.manual_seed(24)
+    pairs = [(("a",), ("x",)), (("a",), ("y",)), (("a", "b"), ("z",))]
+    sv, tv = vocabulary(s for s, _ in pairs), vocabulary(t for _, t in pairs)
+    model = Translator(len(sv), len(tv), hidden=8)
+    one = evaluate(model, pairs, sv, tv, torch.device("cpu"), max_steps=3, batch_size=1)
+    batch = evaluate(model, pairs, sv, tv, torch.device("cpu"), max_steps=3, batch_size=8)
+    assert one == batch

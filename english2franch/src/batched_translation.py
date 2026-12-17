@@ -69,8 +69,9 @@ def make_loader(pairs, src_vocab, tgt_vocab, batch_size, shuffle=False):
 
 
 class Translator(nn.Module):
-    def __init__(self, src_size, tgt_size, hidden=128):
+    def __init__(self, src_size, tgt_size, hidden=128, use_attention=True):
         super().__init__()
+        self.use_attention = use_attention
         self.src_embed = nn.Embedding(src_size, hidden, padding_idx=PAD)
         self.tgt_embed = nn.Embedding(tgt_size, hidden, padding_idx=PAD)
         self.encoder = nn.GRU(hidden, hidden, batch_first=True)
@@ -89,9 +90,15 @@ class Translator(nn.Module):
         return outputs, hidden, mask
 
     def step(self, token, hidden, outputs, mask):
-        scores = self.energy(torch.tanh(self.key(outputs) + self.query(hidden[-1]).unsqueeze(1))).squeeze(-1)
-        weights = scores.masked_fill(~mask, torch.finfo(scores.dtype).min).softmax(dim=-1)
-        context = torch.bmm(weights.unsqueeze(1), outputs)
+        if self.use_attention:
+            scores = self.energy(torch.tanh(self.key(outputs) + self.query(hidden[-1]).unsqueeze(1))).squeeze(-1)
+            weights = scores.masked_fill(~mask, torch.finfo(scores.dtype).min).softmax(dim=-1)
+            context = torch.bmm(weights.unsqueeze(1), outputs)
+        else:
+            # Same encoder/decoder dimensions and initialization; remove the
+            # per-step source context. Encoder final state still initializes GRU.
+            weights = outputs.new_zeros(mask.shape)
+            context = outputs.new_zeros((outputs.size(0), 1, outputs.size(-1)))
         decoder_input = torch.cat([self.tgt_embed(token).unsqueeze(1), context], dim=-1)
         result, hidden = self.decoder(decoder_input, hidden)
         return self.output(result[:, 0]), hidden, weights
@@ -156,18 +163,22 @@ def decode(ids, inverse):
 
 
 @torch.no_grad()
-def evaluate(model, pairs, src_vocab, tgt_vocab, device, max_steps=31):
+def evaluate(model, pairs, src_vocab, tgt_vocab, device, max_steps=31, batch_size=32):
     model.eval()
     inverse = {idx: word for word, idx in tgt_vocab.items()}
     # One prediction per unique source; allow all its observed reference translations.
     grouped = {}
     for source, target in pairs:
         grouped.setdefault(source, []).append(" ".join(target))
-    hypotheses, references = [], []
-    for source, refs in grouped.items():
-        src = torch.tensor([encode(source, src_vocab)], device=device)
-        hypotheses.append(decode(model.generate(src, max_steps)[0].tolist(), inverse))
-        references.append(refs)
+    if not grouped or batch_size < 1 or max_steps < 1:
+        raise ValueError('Evaluation needs non-empty pairs and positive batch_size/max_steps')
+    sources = list(grouped)
+    hypotheses, references = [], list(grouped.values())
+    for offset in range(0, len(sources), batch_size):
+        batch = [torch.tensor(encode(source, src_vocab)) for source in sources[offset:offset + batch_size]]
+        src = pad_sequence(batch, batch_first=True, padding_value=PAD).to(device)
+        for ids in model.generate(src, max_steps).tolist():
+            hypotheses.append(decode(ids, inverse))
     # SacreBLEU expects parallel reference streams; None represents a missing reference.
     streams = [[refs[i] if i < len(refs) else None for refs in references]
                for i in range(max(map(len, references)))]
@@ -179,6 +190,8 @@ def evaluate(model, pairs, src_vocab, tgt_vocab, device, max_steps=31):
         "chrf": chrf.corpus_score(hypotheses, streams).score,
         "bleu_signature": str(bleu.get_signature()),
         "chrf_signature": str(chrf.get_signature()),
+        "examples": [{"source": " ".join(source), "hypothesis": hypothesis, "references": refs}
+                     for source, hypothesis, refs in list(zip(sources, hypotheses, references))[:10]],
     }
 
 

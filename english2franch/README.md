@@ -1,5 +1,9 @@
 # English–French Translation | 英法机器翻译
 
+Measured smoke results and attention/no-attention commands are in the
+[experiment protocol](docs/experiment-protocol.md). Full training is deferred;
+the tiny smoke run is not a trained translation benchmark.
+
 ## Revised experiment (recommended)
 
 The new entry point is `src/batched_translation.py`. It retains the GRU encoder–decoder idea but implements batched training, packed source sequences, masked Bahdanau-style additive attention and a padding-aware loss.

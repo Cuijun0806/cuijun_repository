@@ -39,3 +39,23 @@ Boolean masks use True for allowed positions; 2-D masks are shared across batch 
   check that changing future target tokens cannot change earlier decoder outputs.
 - Run the independent copy-task benchmark before claiming end-to-end learning.
 - Explore decoder-only models, RoPE, RMSNorm, GQA and KV cache in a separate project.
+
+## Held-out copy experiment
+
+```bash
+python -m pip install -r transformer/requirements-experiments.txt
+python transformer/scripts/copy_benchmark.py --device cpu --output results/copy-smoke
+# Full benchmark requires compute approval:
+python transformer/scripts/copy_benchmark.py --device cuda --train-size 1024 --holdout-size 128 --d-model 64 --epochs 20 --purpose benchmark --output results/copy-benchmark
+```
+
+Exact sequences are disjoint across train/validation/test. Select checkpoints by
+validation NLL and evaluate greedy token/whole-sequence accuracy. PAD=0 and BOS=1
+are reserved. Target length is supplied by the task; EOS is not learned.
+
+The 2026-12-17 GPU **smoke run** used 128/32/32 sequences, d_model=32,
+one layer and one epoch: 1.71 s, peak allocated CUDA memory 19.27 MiB,
+RSS about 1.06 GiB. Test token accuracy 0.0598, sequence accuracy 0.0.
+The pipeline runs, but this tiny run does not demonstrate learning to copy.
+Full training is deferred at the user's request.
+[Measured report](results/smoke-2026-12-17/report.json).

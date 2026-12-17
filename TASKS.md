@@ -33,10 +33,14 @@
 - [x] P1: load benchmark completed: 24 overlapping hours excluded; 744 untouched
   August observations; five models/baselines, three expanding folds and five
   feature sets. Linear regression selected by CV RMSE (91.8003); test MAE 57.4704.
-- [ ] P1 BLOCKED: no FASTQ files found in repository, desktop, learning-code,
-  numerical-modeling or D:/11 directories; real sample/donor manifest still needed.
-- [ ] P2: smoke translation/copy training; measure resources before full training.
-- [ ] P2: independent held-out evaluation, attention ablation, reference parity.
+- [ ] P1 SKIPPED BY USER: biological source data were deleted due to size.
+  Retain code tests; do not fabricate real-data results or sample identifiers.
+- [x] P2: GPU smoke training/evaluation completed for translation attention/no-attention
+  and Transformer copy. Preserve measured low-quality outputs as smoke evidence.
+- [x] P2: current Python suites: **30 passed** (9 + 9 + 7 + 5), including forcing
+  isolation, padding invariance and batched metric parity.
+- [ ] P2 DEFERRED BY USER: full GPU training declined on 2026-12-17.
+  Do not launch it automatically; no full-training quality claims are made.
 - [ ] P3: recover and inspect Julia TSP algorithms; separate computation from GUI.
 - [ ] P4: reproducible test/experiment entry points, manifests and CI.
 - [ ] P5: prepare history-preserving split plan and six local project candidates;
