@@ -9,7 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSIONS = {".py", ".jl", ".md", ".toml", ".json", ".yml", ".yaml", ".txt"}
-PRIVATE = [re.compile(r"\b20\d{10}\b"), re.compile(r"(?:sk-|ghp_)[A-Za-z0-9._-]{16,}"),
+PRIVATE = [re.compile(r"(?<![\w.])20\d{10}(?![\w.])"), re.compile(r"(?:sk-|ghp_)[A-Za-z0-9._-]{16,}"),
            re.compile(r"[A-Za-z]:[\\/]+(?:Users|VS\.py)[^\s]*", re.I)]
 
 

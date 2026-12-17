@@ -53,7 +53,11 @@
   identifier/local-path matches; user approval remains required for publication.
 - [ ] P5 PUBLICATION GATE: inspect candidate layouts and choose a reviewed history
   strategy before creating any independent public repository. No history rewritten.
-- [ ] P6: design CuiAgent only after existing projects are validated and organized.
+- [x] P6 DESIGN: concrete CuiAgent component contracts, bounded loop, provider
+  adapters, MCP lifecycle, permission/context/memory/usage invariants and an
+  offline-first evaluation plan written after the existing-project validation.
+- [ ] P6 IMPLEMENTATION: not yet implemented or benchmarked. Live/paid integration
+  tests need separate approval; do not describe planned adapter support as tested.
 
 ## Authorization boundaries
 
