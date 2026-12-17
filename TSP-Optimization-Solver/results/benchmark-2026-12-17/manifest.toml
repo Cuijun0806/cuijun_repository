@@ -1,0 +1,11 @@
+sa_temperature = 1.0
+limitations = ["No certified optimum", "One synthetic instance", "Warmup excluded, hardware-specific timing", "Equal objective calls do not imply equal runtime"]
+core_sha256 = "a7a7e90d60d5c4b217370a71b038ad9b68ba30b809899388565d86c3ce220e7c"
+objective_evaluations = 5000
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+cities = 30
+coordinate_seed = 2026
+sa_cooling = 0.9995
+dataset = "seeded uniform Euclidean points, not historical cities"
+julia = "1.10.10+4"
+population = 50

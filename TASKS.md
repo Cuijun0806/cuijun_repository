@@ -41,7 +41,10 @@
   isolation, padding invariance and batched metric parity.
 - [ ] P2 DEFERRED BY USER: full GPU training declined on 2026-12-17.
   Do not launch it automatically; no full-training quality claims are made.
-- [ ] P3: recover and inspect Julia TSP algorithms; separate computation from GUI.
+- [x] P3: inspected historical GUI algorithms; implemented a GUI-free Julia core
+  (GA, permutation PSO, SA), exact evaluation budgets and seeded experiments.
+  **127 Julia assertions passed**; 10 independent runs per algorithm completed.
+  Only a synthetic instance is used; historical raw city data were not migrated.
 - [ ] P4: reproducible test/experiment entry points, manifests and CI.
 - [ ] P5: prepare history-preserving split plan and six local project candidates;
   obtain confirmation before publishing repositories or migrating raw data.
