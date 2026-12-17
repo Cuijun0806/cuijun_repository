@@ -8,6 +8,7 @@ This repository collects practical implementations of statistical learning, mach
 
 | Project | 技术与任务 | 当前范围 |
 |---|---|---|
+| [Building Heating Load Prediction](Building-Heating-Load-Prediction/) | UCI Energy Efficiency、Ridge / GBDT / MLP / RF、嵌套交叉验证 | 随机十折与建筑形态分组六折对比；附数据、结果与课程论文 |
 | [Power Load Forecasting](PowerPredict_project/) | XGBoost / LightGBM / linear regression、时序验证、持久性基线 | 实测 3 折滚动验证、744 小时独立测试及特征消融 |
 | [Transformer from Scratch](transformer/) | PyTorch、multi-head attention、pre-norm、Noam | 输出/梯度参考测试及 GPU 复制任务 smoke；正式训练暂缓 |
 | [English–French Translation](english2franch/) | GRU、masked attention、teacher forcing、BLEU/chrF | 有/无注意力 GPU smoke 完成；不声明完整模型质量 |

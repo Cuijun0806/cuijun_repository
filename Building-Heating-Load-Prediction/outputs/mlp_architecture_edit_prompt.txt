@@ -1,0 +1,7 @@
+工具：内置 image_gen 图像编辑。
+编辑目标：用户提供的 MLP 架构图。
+
+首轮要求：保留左到右的数据预处理、全连接网络和目标逆标准化布局。网络结构为16–8–4–1，两个隐藏层使用tanh，输出层为Linear，参数数177（含偏置）。修正英文单词断行，统一矩形背景、细线和对齐。数值特征6维，经标准化；类别特征X6和X8独热编码为4+6=10维；拼接为16维输入；输出经目标逆标准化恢复Y1原始尺度。
+
+最终局部修正提示词（原文）：
+Precise localized edit. The input column has15 circles and is MISSING neuron13. Keep the entire image unchanged except the bottom of the input column. Keep neurons1 to12 exactly where they are. Below neuron12, redraw the remaining segment as FOUR separate circles labeled13,14,15,16. Place these four circles centered at original x697, with y approximately668,704,740,776. Existing top12 plus these bottomFOUR gives SIXTEEN. Remove the existing three bottom circles and replace with FOUR bottom circles. Each new circle must be distinct, same radius16, separated visibly. Do not omit13! The complete input sequence must read1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16. Add thin lightgray arrows from each of these four replacement input circles to all8 first-hidden neurons. Keep all other diagram content exactly unchanged, in particular8 hidden1 circles,4 hidden2 circles,1 output. Only change this tiny lower input-column segment by adding the missing13 circle and re-spacing13to16. Preserve all labels, color, typography, formula and original composition. No extra text.

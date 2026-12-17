@@ -1,0 +1,60 @@
+{
+  "input_rows": 768,
+  "removed_rows": 0,
+  "removed_missing": 0,
+  "removed_nonnumeric_or_nonfinite": 0,
+  "removed_invalid": 0,
+  "failed_checks": {
+    "compactness_range": 0,
+    "positive_geometry": 0,
+    "building_area_identity": 0,
+    "orientation_code": 0,
+    "glazing_area_range": 0,
+    "glazing_distribution_code": 0,
+    "glazing_distribution_consistency": 0,
+    "nonnegative_heating_load": 0
+  },
+  "retained_rows": 768,
+  "retained_exact_duplicate_rows": 0,
+  "building_shapes": 12,
+  "min_rows_per_shape": 64,
+  "max_rows_per_shape": 64,
+  "iqr_flagged_rows_for_review": 0,
+  "iqr_by_column": {
+    "X1": {
+      "lower": 0.46125,
+      "upper": 1.05125,
+      "flagged": 0
+    },
+    "X2": {
+      "lower": 404.25,
+      "upper": 943.25,
+      "flagged": 0
+    },
+    "X3": {
+      "lower": 220.5,
+      "upper": 416.5,
+      "flagged": 0
+    },
+    "X4": {
+      "lower": 21.4375,
+      "upper": 339.9375,
+      "flagged": 0
+    },
+    "X5": {
+      "lower": -1.75,
+      "upper": 12.25,
+      "flagged": 0
+    },
+    "X7": {
+      "lower": -0.35,
+      "upper": 0.85,
+      "flagged": 0
+    },
+    "Y1": {
+      "lower": -15.02,
+      "upper": 59.68,
+      "flagged": 0
+    }
+  }
+}

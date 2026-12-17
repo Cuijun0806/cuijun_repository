@@ -1,0 +1,19 @@
+# Python environments and caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local editor, document previews and publication staging
+.vscode/
+.paper_build/
+.github-sync/
+~$*
+*.tmp
+
+# Local credentials
+.env
+.env.*
+!.env.example
