@@ -9,7 +9,6 @@ from utils.log import Logger
 from utils.common import data_preprocessing
 from xgboost import XGBRegressor
 from sklearn.model_selection import train_test_split
-from sklearn.model_selection import GridSearchCV
 from sklearn.metrics import mean_squared_error, mean_absolute_error,root_mean_squared_error,mean_absolute_percentage_error
 import joblib
 
@@ -60,79 +59,72 @@ def ana_data(data):
     holiday_load_mean=ana_data[ana_data['holiday']==1].power_load.mean()
     ax4=fig.add_subplot(414)
     ax4.bar(['工作日','周末'],[work_load_mean,holiday_load_mean])
-    ax3.set_title('工作日和周末平均负荷')
-    ax3.set_xlabel('月份')
+    ax4.set_title('工作日和周末平均负荷')
+    ax4.set_xlabel('日期类型')
 
-    plt.savefig('../final_case/fig/total_condition.png')
+    os.makedirs('fig', exist_ok=True)
+    plt.savefig('fig/total_condition.png')
     plt.show()
 
 
 #特征工程
 def feature_engineering(data,logger):
-    feature_data=data.copy()
-    feature_data['hour']=feature_data['time'].str[11:13]
-    feature_data['month']=feature_data['time'].str[5:7]
-    #热编码处理
-    hour_month_data=pd.get_dummies(feature_data[['hour','month']])
-    feature_data=pd.concat([feature_data,hour_month_data],axis=1)
-    #提取相近时间窗口的负荷特征(滑动窗口)
-    load_1h_data=feature_data['power_load'].shift(1)   #滑动一行
-    load_2h_data=feature_data['power_load'].shift(2)   #滑动二行
-    load_3h_data=feature_data['power_load'].shift(3)   #滑动三行
-    #拼接到一起
-    load_shift_data=pd.concat([load_1h_data,load_2h_data,load_3h_data],axis=1)
-    load_shift_data.columns=['前一小时','前二小时','前三小时']
-    feature_data=pd.concat([feature_data,load_shift_data],axis=1)
-    #提取昨日同时刻负荷特征
-    feature_data['yesterday_time']=feature_data['time'].apply(lambda x:(pd.to_datetime(x)-datetime.timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S'))
-    time_load_dict=feature_data.set_index('time')['power_load'].to_dict()
-    feature_data['yesterday_load']=feature_data['yesterday_time'].apply(lambda x:time_load_dict.get(x))
-
-    # feature_data.info()
-    #剔除空样本
-    feature_data=feature_data.dropna()
-
-    #整理时间特征并返回
-    feature_columns=list(hour_month_data.columns)+list(load_shift_data.columns)+['yesterday_load']
+    # Fixed feature schema shared with the prediction script.
+    feature_data = data.sort_values('time').copy()
+    if feature_data['time'].duplicated().any():
+        raise ValueError('Duplicate timestamps must be resolved before training')
+    timestamps = pd.to_datetime(feature_data['time'])
+    feature_columns = (
+        [f'hour_{h:02d}' for h in range(24)]
+        + [f'month_{m:02d}' for m in range(1, 13)]
+        + ['前一小时', '前二小时', '前三小时', 'yesterday_load']
+    )
+    for h in range(24):
+        feature_data[f'hour_{h:02d}'] = (timestamps.dt.hour == h).astype(int)
+    for m in range(1, 13):
+        feature_data[f'month_{m:02d}'] = (timestamps.dt.month == m).astype(int)
+    history = pd.Series(feature_data['power_load'].to_numpy(), index=timestamps)
+    for hours, name in zip((1, 2, 3, 24), feature_columns[-4:]):
+        # Use actual timestamps, rather than assuming each row is one hour apart.
+        feature_data[name] = (timestamps - pd.Timedelta(hours=hours)).map(history)
+    feature_data = feature_data.dropna(subset=feature_columns + ['power_load'])
+    logger.info('Valid feature rows: %s', len(feature_data))
 
     return feature_data,feature_columns
 
 #模型训练,评估，保存
 def model_train(data,features,logger):
-    x=data[features]
-    y=data['power_load']
-    # print(x.head(10))
-    # print(y.head(10))
-    x_train,x_test,y_train,y_test=train_test_split(x,y,train_size=0.2,random_state=42)
+    data = data.sort_values('time')
+    x, y = data[features], data['power_load']
+    if len(data) < 5:
+        raise ValueError('Insufficient valid rows for chronological evaluation')
+    x_train, x_test, y_train, y_test = train_test_split(
+        x, y, test_size=0.2, shuffle=False
+    )
+    estimator = XGBRegressor(
+        n_estimators=100, max_depth=5, learning_rate=0.1, random_state=42
+    )
+    estimator.fit(x_train, y_train)
+    y_pre = estimator.predict(x_test)
 
-    # logger.info('------网格搜索+交叉验证  寻找最优超参组合------')
-    # param_dict={
-    #     'n_estimators':[50,100,150,200],
-    #     'max_depth':[3,5,6,7],
-    #     'learning_rate':[0.01,0.1]
-    # }
-    # #模型对象
-    # estimator=XGBRegressor()
-    # #网格搜索
-    # gs=GridSearchCV(estimator=estimator,param_grid=param_dict,cv=5)
-    # gs.fit(x_train,y_train)
+    # Baselines use only actual observations available before the prediction time.
+    for name, pred in (
+        ('XGBoost', y_pre),
+        ('Persistence (1h)', x_test['前一小时']),
+        ('Seasonal persistence (24h)', x_test['yesterday_load']),
+    ):
+        metrics = {
+            'MSE': mean_squared_error(y_test, pred),
+            'RMSE': root_mean_squared_error(y_test, pred),
+            'MAE': mean_absolute_error(y_test, pred),
+            'MAPE': mean_absolute_percentage_error(y_test, pred),
+        }
+        logger.info('%s: %s', name, metrics)
+        print(name, metrics)
 
-    # #打印最优超参
-    # logger.info(f'最优参数组合：{gs.best_params_}')
-    # logger.info(f'结束时间：{datetime.datetime.now()}')
-
-    estimator=XGBRegressor(n_estimators=100,max_depth=5,larning_rate=0.1)
-    estimator.fit(x_train,y_train)
-    y_pre=estimator.predict(x_test)
-
-    #模型评估
-    print(f'均方误差：{mean_squared_error(y_test,y_pre)}')
-    print(f'均方根误差：{root_mean_squared_error(y_test,y_pre)}')
-    print(f'平均绝对误差：{mean_absolute_error(y_test,y_pre)}')
-    print(f'平均绝对百分比误差：{mean_absolute_percentage_error(y_test,y_pre)}')
-
-    #模型保存
-    joblib.dump(estimator,'model/power_load_model.pkl')
+    # This model is fitted only on the earlier training partition.
+    os.makedirs('model', exist_ok=True)
+    joblib.dump(estimator, 'model/power_load_model.pkl')
 
 
 #测试
