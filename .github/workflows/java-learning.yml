@@ -1,0 +1,30 @@
+name: Java learning examples
+
+on:
+  pull_request:
+    paths:
+      - 'JAVA/**'
+      - '.github/workflows/java-learning.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'JAVA/**'
+      - '.github/workflows/java-learning.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile all modules and run console smoke checks
+        shell: pwsh
+        run: ./JAVA/build.ps1 -Smoke
